@@ -30,6 +30,7 @@ from calc_engine import proration
 from calc_engine import statement as st
 from config.settings import load_settings
 from db.connection import connect
+from db.money import from_cents
 from db.repositories import (
     billing_repo,
     contract_repo,
@@ -86,6 +87,17 @@ def run(
     occupied_unit_ids = {c.unit_id for c in active_contracts}
 
     cost_totals = invoice_repo.totals_by_cost_type(conn, property_id, billing_year)
+    cost_items: dict[int, list[st.CostItem]] = {}
+    for entry in invoice_repo.list_for_property_year(conn, property_id, billing_year):
+        if entry.is_apportionable:
+            cost_items.setdefault(entry.cost_type_code, []).append(
+                st.CostItem(
+                    invoice_date=entry.invoice_date,
+                    vendor_name=entry.vendor_name,
+                    description=entry.description,
+                    amount=from_cents(entry.amount_cents),
+                )
+            )
     if not cost_totals:
         raise SystemExit(f"no cost entries recorded for property {property_id} in {billing_year}")
 
@@ -157,6 +169,7 @@ def run(
             weight_maps=weight_maps,
             advance_payments_total=advance_payments_total,
             cost_type_names=contract_repo.get_cost_type_labels(conn, contract.id),
+            cost_items_by_type={code: tuple(items) for code, items in cost_items.items()},
         )
 
         context = context_builder.betriebskosten_context(statement, landlord)

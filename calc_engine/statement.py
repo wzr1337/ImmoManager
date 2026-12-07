@@ -54,6 +54,14 @@ class WeightMap:
 
 
 @dataclass(frozen=True)
+class CostItem:
+    invoice_date: date | None
+    vendor_name: str | None
+    description: str | None
+    amount: Decimal
+
+
+@dataclass(frozen=True)
 class CostTypeLine:
     cost_type_code: int
     cost_type_name: str
@@ -61,6 +69,7 @@ class CostTypeLine:
     distribution_key_description: str
     tenant_share_calculation: str
     tenant_share_amount: Decimal
+    items: tuple[CostItem, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -99,6 +108,7 @@ def build_betriebskosten_statement(
     weight_maps: dict[str, WeightMap],  # distribution key -> WeightMap
     advance_payments_total: Decimal,
     cost_type_names: dict[int, str] | None = None,  # contract wording; BetrKV label otherwise
+    cost_items_by_type: dict[int, tuple[CostItem, ...]] | None = None,
 ) -> BetriebskostenStatement:
     occupied, total_period_days = proration.occupied_days(
         billing_period_start, billing_period_end, contract_start, contract_end
@@ -106,6 +116,11 @@ def build_betriebskosten_statement(
 
     lines: list[CostTypeLine] = []
     for cost_type_code, total_cost in cost_totals_by_type.items():
+        items = tuple((cost_items_by_type or {}).get(cost_type_code, ()))
+        # The annex lets the tenant re-add the invoices; a mismatch would make the
+        # statement contradict itself.
+        if items and sum((item.amount for item in items), Decimal(0)) != total_cost:
+            raise ValueError(f"cost items for type {cost_type_code} do not add up to {total_cost}")
         key = distribution_key_by_type[cost_type_code]
         weight_map = weight_maps[key]
         full_period_shares = apportion_by_weights(total_cost, weight_map.weights)
@@ -131,6 +146,7 @@ def build_betriebskosten_statement(
                 distribution_key_description=DISTRIBUTION_KEY_LABELS[weight_map.key],
                 tenant_share_calculation=calculation,
                 tenant_share_amount=tenant_share,
+                items=items,
             )
         )
 

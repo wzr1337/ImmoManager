@@ -304,3 +304,29 @@ class TestBuildHeizkostenStatement:
             advance_payments_total=Decimal("0"),
         )
         assert noncompliant.tenant_total == compliant.tenant_total_before_penalty * Decimal("0.85")
+
+
+class TestCostItems:
+    # 41.11 + 95.12 = 136.23, the Abfall total used in _single_unit_statement.
+    ITEMS = (
+        st.CostItem(date(2025, 2, 1), "Stadt Wolfsburg", "Abfall 1. Halbjahr", Decimal("41.11")),
+        st.CostItem(date(2025, 8, 1), "Stadt Wolfsburg", "Abfall 2. Halbjahr", Decimal("95.12")),
+    )
+
+    def test_items_are_listed_on_their_cost_line(self):
+        line = _single_unit_statement(cost_items_by_type={8: self.ITEMS}).cost_lines[0]
+
+        assert line.items == self.ITEMS
+
+    def test_items_not_adding_up_to_the_total_are_rejected(self):
+        short = (self.ITEMS[0],)
+
+        try:
+            _single_unit_statement(cost_items_by_type={8: short})
+        except ValueError as error:
+            assert "136.23" in str(error)
+        else:
+            raise AssertionError("expected ValueError")
+
+    def test_lines_without_items_stay_empty(self):
+        assert _single_unit_statement().cost_lines[0].items == ()

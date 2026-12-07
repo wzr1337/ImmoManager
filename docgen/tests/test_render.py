@@ -1,9 +1,10 @@
 from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from docx import Document
-from docx.shared import Pt
+from docx.shared import Pt, RGBColor
 
 from calc_engine import statement as st
 from calc_engine.tests.fixtures import calberlah_worked_example as fx
@@ -94,14 +95,17 @@ class TestBetriebskostenLayout:
     def test_ampersand_in_landlord_name_survives(self, tmp_path):
         landlord = replace(LANDLORD, name="Erika & Max Vermieter")
 
-        text = "\n".join(
-            p.text for p in Document(_render_betriebskosten(tmp_path, landlord)).paragraphs
-        )
+        section = Document(_render_betriebskosten(tmp_path, landlord)).sections[0]
+        text = "\n".join(p.text for p in section.header.paragraphs + section.footer.paragraphs)
 
         assert "Erika & Max Vermieter" in text
 
     def test_cost_table_uses_small_font_so_the_calculation_fits(self, tmp_path):
-        table = Document(_render_betriebskosten(tmp_path)).tables[0]
+        table = next(
+            t
+            for t in Document(_render_betriebskosten(tmp_path)).tables
+            if t.rows[0].cells[0].text == "Kostenart"
+        )
 
         sizes = {
             run.font.size
@@ -258,3 +262,74 @@ def fx_dec(s: str):
     from decimal import Decimal
 
     return Decimal(s)
+
+
+class TestHouseStyle:
+    def test_statement_has_header_and_paged_footer(self, tmp_path):
+        doc = Document(_render_betriebskosten(tmp_path))
+        section = doc.sections[0]
+
+        header = " ".join(p.text for p in section.header.paragraphs)
+        footer_xml = section.footer._element.xml
+        assert "Wigand Thiele" in header
+        assert "Betriebskostenabrechnung" in header
+        assert "Musterweg 1, 38547 Calberlah" in " ".join(p.text for p in section.footer.paragraphs)
+        assert "NUMPAGES" in footer_xml
+
+    def test_statement_is_black_and_white(self, tmp_path):
+        doc = Document(_render_betriebskosten(tmp_path))
+        for style_name in ("Heading 1", "Heading 2", "Normal"):
+            color = doc.styles[style_name].font.color
+            assert color.theme_color is None
+            assert color.rgb in (None, RGBColor(0, 0, 0))
+
+
+class TestCostItemsAnnex:
+    def test_annex_lists_each_invoice(self, tmp_path):
+        items = (
+            st.CostItem(
+                date(2025, 2, 1), "Stadt Wolfsburg", "Abfall 1. Halbjahr", Decimal("41.11")
+            ),
+            st.CostItem(
+                date(2025, 8, 1), "Stadt Wolfsburg", "Abfall 2. Halbjahr", Decimal("95.12")
+            ),
+        )
+        statement = st.build_betriebskosten_statement(
+            tenant_name="T",
+            tenant_address="A",
+            unit_label="U",
+            property_label="P",
+            property_address="PA",
+            billing_period_start=PERIOD_START,
+            billing_period_end=PERIOD_END,
+            deadline_date=DEADLINE,
+            contract_start=date(2025, 1, 1),
+            contract_end=None,
+            tenant_unit_id=1,
+            cost_totals_by_type={8: Decimal("136.23")},
+            distribution_key_by_type={8: "wohnflaeche"},
+            weight_maps={"wohnflaeche": st.WeightMap("wohnflaeche", "m²", {1: Decimal("25")})},
+            advance_payments_total=Decimal("0"),
+            cost_items_by_type={8: items},
+        )
+        output = render.render_statement(
+            template_path=TEMPLATES_DIR / "betriebskostenabrechnung.docx",
+            context=context_builder.betriebskosten_context(statement, LANDLORD),
+            output_dir=tmp_path,
+            property_slug="p",
+            unit_label="U",
+            tenant_lastname="T",
+            billing_year=2025,
+            document_type="betriebskosten",
+        )
+        text = "\n".join(
+            cell.text
+            for table in Document(output).tables
+            for row in table.rows
+            for cell in row.cells
+        )
+
+        assert "01.02.2025" in text
+        assert "Abfall 2. Halbjahr" in text
+        assert "95,12 €" in text
+        assert "{%" not in text

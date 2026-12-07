@@ -9,9 +9,9 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Pt
 
 from calc_engine.rent_increase import AgreedAdjustment
+from docgen import house_style
 from docgen.format import fmt_date, fmt_money
 from models.landlord import LandlordProfile
 from models.tenant import Tenant
@@ -107,8 +107,12 @@ def render_nachtrag(
     output_path: Path,
 ) -> Path:
     doc = Document()
-    doc.styles["Normal"].font.name = "Arial"
-    doc.styles["Normal"].font.size = Pt(10.5)
+    house_style.apply(
+        doc,
+        title="Nachtrag zum Mietvertrag",
+        sender=landlord.name,
+        footer=f"{landlord.name} · {landlord.address}",
+    )
 
     title = doc.add_heading("Nachtrag zum Wohnungsmietvertrag", level=1)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER

@@ -10,13 +10,21 @@ from docgen.format import fmt_date, fmt_money, fmt_number
 from models.landlord import LandlordProfile
 
 
+def _landlord(landlord: LandlordProfile) -> dict:
+    return {
+        "name": landlord.name,
+        "address": landlord.address,
+        "email": landlord.contact_email or "",
+    }
+
+
 def _balance_label(balance) -> str:
     return "Nachzahlung" if balance > 0 else "Guthaben"
 
 
 def betriebskosten_context(statement: BetriebskostenStatement, landlord: LandlordProfile) -> dict:
     return {
-        "landlord": {"name": landlord.name, "address": landlord.address},
+        "landlord": _landlord(landlord),
         "tenant_name": statement.tenant_name,
         "tenant_address": statement.tenant_address,
         "unit_label": statement.unit_label,
@@ -32,9 +40,19 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
                 "distribution_key_description": line.distribution_key_description,
                 "tenant_share_calculation": line.tenant_share_calculation,
                 "tenant_share_amount": fmt_money(line.tenant_share_amount),
+                "invoices": [
+                    {
+                        "date": fmt_date(item.invoice_date) if item.invoice_date else "",
+                        "vendor": item.vendor_name or "",
+                        "description": item.description or "",
+                        "amount": fmt_money(item.amount),
+                    }
+                    for item in line.items
+                ],
             }
             for line in statement.cost_lines
         ],
+        "has_items": any(line.items for line in statement.cost_lines),
         "total_tenant_cost": fmt_money(statement.total_tenant_cost),
         "advance_payments_total": fmt_money(statement.advance_payments_total),
         "balance": fmt_money(abs(statement.balance)),
@@ -44,7 +62,7 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
 
 def wasser_context(statement: WasserStatement, landlord: LandlordProfile) -> dict:
     return {
-        "landlord": {"name": landlord.name, "address": landlord.address},
+        "landlord": _landlord(landlord),
         "tenant_name": statement.tenant_name,
         "tenant_address": statement.tenant_address,
         "unit_label": statement.unit_label,
@@ -85,7 +103,7 @@ def heizkosten_context(statement: HeizkostenStatement, landlord: LandlordProfile
         }
 
     return {
-        "landlord": {"name": landlord.name, "address": landlord.address},
+        "landlord": _landlord(landlord),
         "tenant_name": statement.tenant_name,
         "tenant_address": statement.tenant_address,
         "unit_label": statement.unit_label,

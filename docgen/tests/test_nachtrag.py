@@ -106,3 +106,24 @@ class TestNachtragAnschreiben:
         assert len(content["betreff"]) <= 40
         assert "Wohnung Wohnung" not in text
         assert "seit Mietbeginn am 15.03.2025" in text
+
+
+class TestNachtragHouseStyle:
+    def test_has_header_footer_and_black_headings(self, tmp_path):
+        from docx import Document
+
+        path = nachtrag.render_nachtrag(
+            terms=_terms(),
+            landlord=LANDLORD,
+            tenant=TENANT,
+            unit_label="Wohnung 102 (EG)",
+            property_address="Hansaplatz 22, 38448 Wolfsburg",
+            contract_start=date(2025, 3, 15),
+            output_path=tmp_path / "nachtrag.docx",
+        )
+
+        doc = Document(str(path))
+        section = doc.sections[0]
+        assert "Max Vermieter" in " ".join(p.text for p in section.header.paragraphs)
+        assert "NUMPAGES" in section.footer._element.xml
+        assert doc.styles["Heading 2"].font.color.theme_color is None

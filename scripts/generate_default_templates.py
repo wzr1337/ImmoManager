@@ -14,31 +14,68 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt
+
+from docgen import house_style
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "docgen" / "templates"
 
 
+_FOOTER = (
+    "{{ landlord.name }} · {{ landlord.address }}"
+    "{% if landlord.email %} · {{ landlord.email }}{% endif %}"
+)
+
+
 def _add_header_block(doc: Document, title: str) -> None:
-    p = doc.add_paragraph()
-    p.add_run("{{ landlord.name }}\n{{ landlord.address }}").font.size = Pt(10)
-
-    doc.add_paragraph()
-    p = doc.add_paragraph()
-    p.add_run("{{ tenant_name }}\n{{ tenant_address }}").font.size = Pt(11)
-
-    doc.add_paragraph()
+    house_style.apply(doc, title=title, sender="{{ landlord.name }}", footer=_FOOTER)
     doc.add_heading(title, level=1)
 
-    p = doc.add_paragraph()
-    p.add_run(
-        "Mietobjekt: {{ unit_label }}, {{ property_address }}\n"
-        "Abrechnungszeitraum: {{ billing_period_start }} bis {{ billing_period_end }}"
-    )
+    facts = doc.add_table(rows=0, cols=2)
+    house_style.remove_borders(facts)
+    for label, value in (
+        ("Mieter", "{{ tenant_name }}, {{ tenant_address }}"),
+        ("Mietobjekt", "{{ unit_label }}, {{ property_address }}"),
+        ("Abrechnungszeitraum", "{{ billing_period_start }} bis {{ billing_period_end }}"),
+    ):
+        row = facts.add_row()
+        _set_cell(row.cells[0], label, bold=True)
+        _set_cell(row.cells[1], value)
+    _set_widths(facts, [Cm(4), Cm(13)])
+    doc.add_paragraph()
 
 
-def _set_cell(cell, text: str, *, size: Pt | None = None, bold: bool = False) -> None:
+def _set_widths(table, widths: list) -> None:
+    # LibreOffice sizes columns from the grid, Word from the cells: set both.
+    table.autofit = False
+    for column, width in zip(table.columns, widths):
+        column.width = width
+    for row in table.rows:
+        for cell, width in zip(row.cells, widths):
+            cell.width = width
+
+
+def _add_summary(doc: Document, lines: list[tuple[str, str]], result: tuple[str, str]) -> None:
+    table = doc.add_table(rows=0, cols=2)
+    house_style.remove_borders(table)
+    table.alignment = WD_TABLE_ALIGNMENT.RIGHT
+    for label, value in lines:
+        row = table.add_row()
+        _set_cell(row.cells[0], label)
+        _set_cell(row.cells[1], value, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    row = table.add_row()
+    _set_cell(row.cells[0], result[0], bold=True)
+    _set_cell(row.cells[1], result[1], bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    for cell in row.cells:
+        house_style.top_border(cell)
+    _set_widths(table, [Cm(6), Cm(3)])
+
+
+def _set_cell(cell, text: str, *, size: Pt | None = None, bold: bool = False, align=None) -> None:
     cell.text = text
+    if align is not None:
+        cell.paragraphs[0].alignment = align
     for run in cell.paragraphs[0].runs:
         run.bold = bold
         if size is not None:
@@ -59,6 +96,7 @@ def _add_repeating_row_table(
     header_row = table.add_row()
     for cell, text in zip(header_row.cells, headers):
         _set_cell(cell, text, size=font_size, bold=True)
+        house_style.shade(cell)
 
     control_start = table.add_row()
     control_start.cells[0].text = f"{{%tr for {loop_var} in {loop_iter} %}}"
@@ -66,49 +104,90 @@ def _add_repeating_row_table(
     return table
 
 
+def _add_cost_items_annex(doc: Document) -> None:
+    doc.add_paragraph("{%p if has_items %}")
+    heading = doc.add_heading("Anlage: Zusammensetzung der Kosten", level=2)
+    heading.paragraph_format.page_break_before = True
+    doc.add_paragraph("Die Kosten gesamt je Kostenart ergeben sich aus diesen Rechnungen:")
+
+    font_size = Pt(8)
+    right = WD_ALIGN_PARAGRAPH.RIGHT
+    table = _add_repeating_row_table(
+        doc,
+        ["Datum", "Rechnungssteller", "Beschreibung", "Betrag"],
+        "line",
+        "cost_lines",
+        font_size,
+    )
+    _set_cell(table.rows[0].cells[3], "Betrag", size=font_size, bold=True, align=right)
+
+    group = table.add_row()
+    _set_cell(group.cells[0], "{{ line.cost_type_name }}", size=font_size, bold=True)
+    _set_cell(
+        group.cells[3], "{{ line.total_building_cost }}", size=font_size, bold=True, align=right
+    )
+    for cell in group.cells:
+        house_style.shade(cell, "F2F2F2")
+
+    table.add_row().cells[0].text = "{%tr for item in line.invoices %}"
+    item = table.add_row()
+    for cell, placeholder in zip(
+        item.cells,
+        ("{{ item.date }}", "{{ item.vendor }}", "{{ item.description }}", "{{ item.amount }}"),
+    ):
+        _set_cell(
+            cell, placeholder, size=font_size, align=right if "amount" in placeholder else None
+        )
+    table.add_row().cells[0].text = "{%tr endfor %}"
+    table.add_row().cells[0].text = "{%tr endfor %}"
+    _set_widths(table, [Cm(2), Cm(4.5), Cm(8.5), Cm(2)])
+    group.cells[0].merge(group.cells[2])
+
+    doc.add_paragraph("{%p endif %}")
+
+
 def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     doc = Document()
-    for section in doc.sections:
-        section.left_margin = section.right_margin = Cm(2)
     title = "Betriebskostenabrechnung" + (" (Garage)" if garage else "")
     _add_header_block(doc, title)
 
     # 8 pt and a wide calculation column keep the formula on one line per cost type.
     columns = [
-        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.7)),
-        ("Kosten gesamt", "{{ line.total_building_cost }}", Cm(1.9)),
-        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.2)),
-        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(7.4)),
-        ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8)),
+        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.7), None),
+        ("Kosten gesamt", "{{ line.total_building_cost }}", Cm(1.9), WD_ALIGN_PARAGRAPH.RIGHT),
+        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.2), None),
+        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(7.4), None),
+        ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8), WD_ALIGN_PARAGRAPH.RIGHT),
     ]
     font_size = Pt(8)
     table = _add_repeating_row_table(
-        doc, [header for header, _, _ in columns], "line", "cost_lines", font_size
+        doc, [header for header, _, _, _ in columns], "line", "cost_lines", font_size
     )
 
     template_row = table.add_row()
-    for cell, (_, placeholder, _) in zip(template_row.cells, columns):
-        _set_cell(cell, placeholder, size=font_size)
+    for cell, (_, placeholder, _, align) in zip(template_row.cells, columns):
+        _set_cell(cell, placeholder, size=font_size, align=align)
 
     control_end = table.add_row()
     control_end.cells[0].text = "{%tr endfor %}"
-
-    # LibreOffice sizes columns from the grid, Word from the cells: set both.
-    table.autofit = False
-    for column, (_, _, width) in zip(table.columns, columns):
-        column.width = width
-    for row in table.rows:
-        for cell, (_, _, width) in zip(row.cells, columns):
-            cell.width = width
+    _set_widths(table, [width for _, _, width, _ in columns])
 
     doc.add_paragraph()
-    p = doc.add_paragraph()
-    p.add_run("Gesamtbetriebskosten: {{ total_tenant_cost }}\n").bold = True
-    p.add_run("Abzüglich Vorauszahlungen: {{ advance_payments_total }}\n")
-    p.add_run("{{ balance_label }}: {{ balance }}").bold = True
+    _add_summary(
+        doc,
+        [
+            ("Ihr Anteil an den Betriebskosten", "{{ total_tenant_cost }}"),
+            ("abzüglich Ihrer Vorauszahlungen", "{{ advance_payments_total }}"),
+        ],
+        ("{{ balance_label }}", "{{ balance }}"),
+    )
 
     doc.add_paragraph()
-    doc.add_paragraph("Die Belege können Sie nach Absprache bei uns einsehen.")
+    doc.add_paragraph(
+        "{% if has_items %}Die einzelnen Rechnungen zu jeder Kostenart sind in der Anlage "
+        "aufgeführt. {% endif %}Die Belege können Sie nach Absprache bei uns einsehen."
+    )
+    _add_cost_items_annex(doc)
 
     filename = "betriebskostenabrechnung_garage.docx" if garage else "betriebskostenabrechnung.docx"
     doc.save(TEMPLATES_DIR / filename)
