@@ -113,7 +113,7 @@ def render_nachtrag(
     title = doc.add_heading("Nachtrag zum Wohnungsmietvertrag", level=1)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
     doc.add_paragraph(
-        f"zum Mietvertrag über die Wohnung {unit_label}, {property_address}, "
+        f"zum Mietvertrag über {unit_label}, {property_address}, "
         f"Mietbeginn {fmt_date(contract_start)}"
     ).alignment = WD_ALIGN_PARAGRAPH.CENTER
 

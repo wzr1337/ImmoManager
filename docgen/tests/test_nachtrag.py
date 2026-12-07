@@ -103,3 +103,4 @@ class TestNachtragAnschreiben:
         assert "519,60 €" in text
         assert "bis zum 31.01.2027" in text
         assert len(content["betreff"]) <= 40
+        assert "Wohnung Wohnung" not in text

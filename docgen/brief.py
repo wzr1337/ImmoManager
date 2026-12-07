@@ -94,7 +94,7 @@ def mieterhoehung_schreiben(
         "body": [
             f"Guten Tag {tenant.full_name},",
             (
-                f"für die Wohnung {unit_label} ({property_address}) bitten wir Sie um Zustimmung "
+                f"für {unit_label} ({property_address}) bitten wir Sie um Zustimmung "
                 f"zur Erhöhung der monatlichen Nettokaltmiete von {fmt_money(current_rent)} auf "
                 f"{fmt_money(check.new_rent)}. Das entspricht einer Erhöhung um "
                 f"{fmt_money(check.new_rent - current_rent)} ({check.increase_pct} %). "
@@ -128,7 +128,7 @@ def nachtrag_anschreiben(
         "body": [
             f"Guten Tag {tenant.full_name},",
             (
-                f"für Ihre Wohnung {unit_label} schlagen wir Ihnen ab {effective} eine "
+                f"für {unit_label} schlagen wir Ihnen ab {effective} eine "
                 "einvernehmliche Anpassung des Mietvertrags vor. Die Einzelheiten finden Sie im "
                 "beiliegenden Nachtrag:"
             ),
