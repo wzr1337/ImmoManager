@@ -68,6 +68,23 @@ def _weg_shares(entries: list) -> dict[int, st.WegShare]:
     return shares
 
 
+def _direct_costs(entries: list, weg_shares: dict) -> dict[int, str]:
+    labels_by_type: dict[int, set] = {}
+    for entry in entries:
+        labels_by_type.setdefault(entry.cost_type_code, set()).add(entry.direct_label)
+    direct = {}
+    for code, labels in labels_by_type.items():
+        if labels == {None}:
+            continue
+        if len(labels) != 1 or code in weg_shares:
+            raise SystemExit(
+                f"cost type {code}: either every entry is assigned directly with the same "
+                "label or none is, and never together with a WEG key"
+            )
+        direct[code] = labels.pop()
+    return direct
+
+
 def _decimal_default(obj):
     if isinstance(obj, Decimal):
         return str(obj)
@@ -119,6 +136,7 @@ def run(
         if e.is_apportionable
     ]
     weg_shares = _weg_shares(apportionable)
+    direct_costs = _direct_costs(apportionable, weg_shares)
     for entry in apportionable:
         cost_items.setdefault(entry.cost_type_code, []).append(
             st.CostItem(
@@ -201,6 +219,7 @@ def run(
             cost_type_names=contract_repo.get_cost_type_labels(conn, contract.id),
             cost_items_by_type={code: tuple(items) for code, items in cost_items.items()},
             weg_shares_by_type=weg_shares,
+            direct_costs_by_type=direct_costs,
             key_explanations=property_repo.get_key_explanations(conn, property_id),
         )
 

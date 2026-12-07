@@ -95,13 +95,14 @@ class CostItem:
 class CostTypeLine:
     cost_type_code: int
     cost_type_name: str
-    total_building_cost: Decimal
+    total_building_cost: Decimal | None  # None: assigned to the unit alone, nothing split
     distribution_key_description: str
     tenant_share_calculation: str
     tenant_share_amount: Decimal
     unit_cost: Decimal
     period_description: str
     items: tuple[CostItem, ...] = ()
+    weg_key: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,6 +148,9 @@ def build_betriebskosten_statement(
     # booked amount is already the unit's cost and only the rental days split it.
     weg_shares_by_type: dict[int, WegShare] | None = None,
     key_explanations: dict[str, str] | None = None,  # key label -> plain-language meaning
+    # Costs assessed for the unit alone (e.g. Grundsteuerbescheid of an Eigentumswohnung):
+    # code -> label shown as key. Only the rental days split them.
+    direct_costs_by_type: dict[int, str] | None = None,
 ) -> BetriebskostenStatement:
     occupied, total_period_days = proration.occupied_days(
         billing_period_start, billing_period_end, contract_start, contract_end
@@ -161,7 +165,14 @@ def build_betriebskosten_statement(
         if items and sum((item.amount for item in items), Decimal(0)) != total_cost:
             raise ValueError(f"cost items for type {cost_type_code} do not add up to {total_cost}")
         weg_share = (weg_shares_by_type or {}).get(cost_type_code)
-        if weg_share is not None:
+        direct_label = (direct_costs_by_type or {}).get(cost_type_code)
+        if direct_label is not None:
+            building_total = None
+            unit_cost = total_cost
+            key_label = direct_label
+            key_description = direct_label
+            calculation = f"{_de_money(total_cost)} € : {total_period_days} Tage x {occupied} Tage"
+        elif weg_share is not None:
             if weg_share.unit_cost != total_cost:
                 raise ValueError(
                     f"WEG key for type {cost_type_code} gives {weg_share.unit_cost}, "
@@ -211,6 +222,7 @@ def build_betriebskosten_statement(
                 tenant_share_amount=tenant_share,
                 unit_cost=unit_cost,
                 period_description=f"{occupied} / {total_period_days} Tage",
+                weg_key=weg_share is not None and direct_label is None,
                 items=items,
             )
         )

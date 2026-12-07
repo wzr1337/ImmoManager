@@ -228,6 +228,11 @@ def cmd_set_invoice_cost_type(conn, args: argparse.Namespace) -> None:
     print(f"Invoice {args.invoice_id} now cost type {args.cost_type} ({kind}).")
 
 
+def cmd_set_invoice_direct(conn, args: argparse.Namespace) -> None:
+    invoice_repo.set_direct_label(conn, args.invoice_id, args.label)
+    print(f"Invoice {args.invoice_id}: assigned to the unit directly ({args.label}).")
+
+
 def cmd_set_key_explanation(conn, args: argparse.Namespace) -> None:
     property_repo.set_key_explanation(conn, args.property_id, args.key, args.text)
     print(f"Property {args.property_id}: explanation for {args.key!r} saved.")
@@ -377,7 +382,7 @@ def cmd_list_invoices(conn, args: argparse.Namespace) -> None:
             f" weg={entry.weg_building_total_cents / 100:.2f} x {entry.weg_unit_share} / "
             f"{entry.weg_key_total} ({entry.weg_key_label})"
             if entry.weg_key_label
-            else ""
+            else (f" direkt ({entry.direct_label})" if entry.direct_label else "")
         )
         print(
             f"[{entry.id}] cost_type={entry.cost_type_code} ({kind}) "
@@ -687,6 +692,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--invoice-id", type=int, required=True)
     p.add_argument("--cost-type", type=int, required=True)
     p.set_defaults(func=cmd_set_invoice_cost_type)
+
+    p = sub.add_parser(
+        "set-invoice-direct",
+        help="cost assessed for the unit alone (e.g. Grundsteuerbescheid), not split by a key",
+    )
+    p.add_argument("--invoice-id", type=int, required=True)
+    p.add_argument("--label", required=True, help='shown as key, e.g. "Einzelbescheid"')
+    p.set_defaults(func=cmd_set_invoice_direct)
 
     p = sub.add_parser(
         "set-key-explanation",

@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS cost_entries (
     weg_key_label TEXT,
     weg_key_total TEXT,
     weg_unit_share TEXT,
+    direct_label TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

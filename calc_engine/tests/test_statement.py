@@ -406,3 +406,30 @@ class TestKeyExplanations:
 
         assert label == "Wohnfläche"
         assert "Wohnfläche aller Wohnungen" in text
+
+
+class TestDirectCost:
+    # Grundsteuerbescheid for the flat alone: 59,95 € x 292 / 365 Tage = 47,96 €.
+    def _line(self):
+        return _single_unit_statement(
+            cost_totals_by_type={1: Decimal("59.95")},
+            distribution_key_by_type={1: "wohnflaeche"},
+            direct_costs_by_type={1: "Einzelbescheid"},
+            key_explanations={"Einzelbescheid": "Bescheid nur für Ihre Wohnung."},
+        ).cost_lines[0]
+
+    def test_assigned_to_the_flat_without_a_building_total(self):
+        line = self._line()
+
+        assert line.total_building_cost is None
+        assert line.distribution_key_description == "Einzelbescheid"
+        assert line.unit_cost == Decimal("59.95")
+        assert line.tenant_share_amount == Decimal("47.96")
+
+    def test_needs_an_explanation(self):
+        try:
+            _single_unit_statement(direct_costs_by_type={8: "Einzelbescheid"})
+        except ValueError as error:
+            assert "Einzelbescheid" in str(error)
+        else:
+            raise AssertionError("expected ValueError")

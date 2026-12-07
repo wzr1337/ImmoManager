@@ -144,3 +144,17 @@ class TestKeyExplanationRepo:
         property_repo.set_key_explanation(conn, 1, "MEA Whg.", "Anteile der Wohnungen.")
 
         assert property_repo.get_key_explanations(conn, 1) == {"MEA Whg.": "Anteile der Wohnungen."}
+
+
+class TestDirectLabel:
+    def test_direct_label_round_trips(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, entry_method) VALUES (20, 1, 1, 1, 2025, 5995, 'manual')"
+        )
+
+        invoice_repo.set_direct_label(conn, 20, "Einzelbescheid")
+
+        assert (
+            invoice_repo.list_for_property_year(conn, 1, 2025)[0].direct_label == "Einzelbescheid"
+        )

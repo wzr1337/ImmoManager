@@ -28,6 +28,7 @@ def _row_to_model(row: sqlite3.Row) -> CostEntry:
         weg_key_label=row["weg_key_label"],
         weg_key_total=Decimal(row["weg_key_total"]) if row["weg_key_total"] else None,
         weg_unit_share=Decimal(row["weg_unit_share"]) if row["weg_unit_share"] else None,
+        direct_label=row["direct_label"],
     )
 
 
@@ -157,5 +158,13 @@ def set_text(
         "UPDATE cost_entries SET vendor_name = COALESCE(?, vendor_name), "
         "description = COALESCE(?, description), updated_at = datetime('now') WHERE id = ?",
         (vendor, description, entry_id),
+    )
+    conn.commit()
+
+
+def set_direct_label(conn: sqlite3.Connection, entry_id: int, label: str) -> None:
+    conn.execute(
+        "UPDATE cost_entries SET direct_label = ?, updated_at = datetime('now') WHERE id = ?",
+        (label, entry_id),
     )
     conn.commit()

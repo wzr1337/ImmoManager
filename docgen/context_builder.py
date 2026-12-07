@@ -36,7 +36,11 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
         "cost_lines": [
             {
                 "cost_type_name": line.cost_type_name,
-                "total_building_cost": fmt_money(line.total_building_cost),
+                "total_building_cost": (
+                    fmt_money(line.total_building_cost)
+                    if line.total_building_cost is not None
+                    else "–"
+                ),
                 "distribution_key_description": line.distribution_key_description,
                 "tenant_share_calculation": line.tenant_share_calculation,
                 "tenant_share_amount": fmt_money(line.tenant_share_amount),
@@ -58,9 +62,7 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
         "key_explanations": [
             {"label": label, "text": text} for label, text in statement.key_explanations
         ],
-        "has_weg_keys": any(
-            line.unit_cost != line.total_building_cost for line in statement.cost_lines
-        ),
+        "has_weg_keys": any(line.weg_key for line in statement.cost_lines),
         "total_tenant_cost": fmt_money(statement.total_tenant_cost),
         "advance_payments_total": fmt_money(statement.advance_payments_total),
         "balance": fmt_money(abs(statement.balance)),

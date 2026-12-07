@@ -27,6 +27,7 @@ class CostEntry:
     weg_key_label: str | None = None
     weg_key_total: Decimal | None = None
     weg_unit_share: Decimal | None = None
+    direct_label: str | None = None
 
 
 @dataclass(frozen=True)
