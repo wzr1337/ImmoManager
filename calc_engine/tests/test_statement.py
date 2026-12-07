@@ -48,8 +48,9 @@ class TestBuildBetriebskostenStatement:
             assert line.total_building_cost > 0
             assert line.distribution_key_description
             assert line.tenant_share_calculation
-            amount_de = f"{line.tenant_share_amount:.2f}".replace(".", ",")
-            assert line.tenant_share_calculation.endswith(f"= {amount_de} €")
+            assert line.tenant_share_calculation.startswith(
+                f"{line.total_building_cost:.2f}".replace(".", ",")
+            )
 
     def test_advance_payments_deducted_into_balance(self):
         weight_maps = {"wohnflaeche": st.WeightMap("wohnflaeche", "m²", fx.WOHNFLAECHE_WEIGHTS)}
@@ -96,12 +97,12 @@ def _single_unit_statement(**overrides) -> st.BetriebskostenStatement:
 
 class TestBetriebskostenPresentation:
     def test_calculation_uses_german_decimal_comma(self):
-        # 136.23 * 292/365 = 108.984 -> 108.98 (worked by hand, 15.03.-31.12.2025 = 292 days)
+        # 136.23 * 292/365 = 108.984 -> 108.98 (worked by hand, 15.03.-31.12.2025 = 292 days).
+        # The result sits in the adjacent "Ihr Anteil" column, not repeated in the formula.
         line = _single_unit_statement().cost_lines[0]
 
-        assert line.tenant_share_calculation == (
-            "136,23 € : 25 m² x 25 m² : 365 Tage x 292 Tage = 108,98 €"
-        )
+        assert line.tenant_share_calculation == "136,23 € : 25 m² x 25 m² : 365 Tage x 292 Tage"
+        assert line.tenant_share_amount == Decimal("108.98")
 
     def test_distribution_key_is_human_readable(self):
         line = _single_unit_statement().cost_lines[0]

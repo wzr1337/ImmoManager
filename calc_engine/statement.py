@@ -117,7 +117,7 @@ def build_betriebskosten_statement(
         calculation = (
             f"{_de_money(total_cost)} € : {_de(total_weight)} {weight_map.unit_label} "
             f"x {_de(tenant_weight)} {weight_map.unit_label} : {total_period_days} Tage "
-            f"x {occupied} Tage = {_de_money(tenant_share)} €"
+            f"x {occupied} Tage"
         )
 
         lines.append(

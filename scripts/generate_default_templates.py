@@ -32,8 +32,7 @@ def _add_header_block(doc: Document, title: str) -> None:
 
     p = doc.add_paragraph()
     p.add_run(
-        "Objekt: {{ property_label }}, {{ property_address }}\n"
-        "Wohnung: {{ unit_label }}\n"
+        "Mietobjekt: {{ unit_label }}, {{ property_address }}\n"
         "Abrechnungszeitraum: {{ billing_period_start }} bis {{ billing_period_end }}"
     )
 
@@ -69,15 +68,17 @@ def _add_repeating_row_table(
 
 def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     doc = Document()
+    for section in doc.sections:
+        section.left_margin = section.right_margin = Cm(2)
     title = "Betriebskostenabrechnung" + (" (Garage)" if garage else "")
     _add_header_block(doc, title)
 
     # 8 pt and a wide calculation column keep the formula on one line per cost type.
     columns = [
         ("Kostenart", "{{ line.cost_type_name }}", Cm(3.4)),
-        ("Gesamtkosten", "{{ line.total_building_cost }}", Cm(2.1)),
-        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.4)),
-        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(6.3)),
+        ("Gesamtkosten", "{{ line.total_building_cost }}", Cm(1.9)),
+        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.3)),
+        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(7.6)),
         ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8)),
     ]
     font_size = Pt(8)
@@ -92,7 +93,10 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     control_end = table.add_row()
     control_end.cells[0].text = "{%tr endfor %}"
 
+    # LibreOffice sizes columns from the grid, Word from the cells: set both.
     table.autofit = False
+    for column, (_, _, width) in zip(table.columns, columns):
+        column.width = width
     for row in table.rows:
         for cell, (_, _, width) in zip(row.cells, columns):
             cell.width = width
