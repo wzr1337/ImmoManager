@@ -144,3 +144,18 @@ def set_weg_share(
         (to_cents(building_total), key_label, str(key_total), str(unit_share), entry_id),
     )
     conn.commit()
+
+
+def set_text(
+    conn: sqlite3.Connection,
+    entry_id: int,
+    *,
+    vendor: str | None = None,
+    description: str | None = None,
+) -> None:
+    conn.execute(
+        "UPDATE cost_entries SET vendor_name = COALESCE(?, vendor_name), "
+        "description = COALESCE(?, description), updated_at = datetime('now') WHERE id = ?",
+        (vendor, description, entry_id),
+    )
+    conn.commit()

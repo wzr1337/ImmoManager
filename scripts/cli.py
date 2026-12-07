@@ -228,6 +228,13 @@ def cmd_set_invoice_cost_type(conn, args: argparse.Namespace) -> None:
     print(f"Invoice {args.invoice_id} now cost type {args.cost_type} ({kind}).")
 
 
+def cmd_set_invoice_text(conn, args: argparse.Namespace) -> None:
+    if args.vendor is None and args.description is None:
+        raise SystemExit("give --vendor and/or --description")
+    invoice_repo.set_text(conn, args.invoice_id, vendor=args.vendor, description=args.description)
+    print(f"Invoice {args.invoice_id} updated.")
+
+
 def cmd_set_invoice_weg_key(conn, args: argparse.Namespace) -> None:
     invoice_repo.set_weg_share(
         conn,
@@ -370,7 +377,7 @@ def cmd_list_invoices(conn, args: argparse.Namespace) -> None:
         print(
             f"[{entry.id}] cost_type={entry.cost_type_code} ({kind}) "
             f"amount={entry.amount_cents / 100:.2f} vendor={entry.vendor_name} "
-            f"date={entry.invoice_date}{weg}"
+            f"date={entry.invoice_date}{weg}\n      {entry.description or ''}"
         )
 
 
@@ -675,6 +682,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--invoice-id", type=int, required=True)
     p.add_argument("--cost-type", type=int, required=True)
     p.set_defaults(func=cmd_set_invoice_cost_type)
+
+    p = sub.add_parser(
+        "set-invoice-text", help="correct vendor or description, as shown in the annex"
+    )
+    p.add_argument("--invoice-id", type=int, required=True)
+    p.add_argument("--vendor")
+    p.add_argument("--description")
+    p.set_defaults(func=cmd_set_invoice_text)
 
     p = sub.add_parser(
         "set-invoice-weg-key",

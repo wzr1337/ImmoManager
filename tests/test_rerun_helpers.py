@@ -106,3 +106,31 @@ class TestWegShare:
         assert entry.weg_building_total_cents == 923961
         assert entry.weg_key_total == Decimal("9360")
         assert entry.weg_unit_share == Decimal("138")
+
+
+class TestSetText:
+    def test_vendor_and_description_are_corrected(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, vendor_name, description, entry_method) VALUES "
+            "(37, 1, 8, 1, 2025, 13623, 'Hausverwaltung_Harte', 'Muellabfuhr', 'manual')"
+        )
+
+        invoice_repo.set_text(
+            conn, 37, vendor="Hausverwaltung Harte GmbH & Co. KG", description="Müllabfuhr"
+        )
+
+        entry = invoice_repo.list_for_property_year(conn, 1, 2025)[0]
+        assert entry.vendor_name == "Hausverwaltung Harte GmbH & Co. KG"
+        assert entry.description == "Müllabfuhr"
+
+    def test_omitted_field_stays(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, vendor_name, description, entry_method) VALUES "
+            "(38, 1, 9, 1, 2025, 6737, 'Harte', 'Hausreinigung', 'manual')"
+        )
+
+        invoice_repo.set_text(conn, 38, vendor="Hausverwaltung Harte GmbH & Co. KG")
+
+        assert invoice_repo.list_for_property_year(conn, 1, 2025)[0].description == "Hausreinigung"

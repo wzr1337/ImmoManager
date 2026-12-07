@@ -13,10 +13,12 @@ EXTRACTION_SYSTEM_PROMPT = (
     "Nebenkostenabrechnung, WEG-Abrechnung) listing many cost positions. For those, do "
     "not report a single total: fill line_items with one entry per cost position, using "
     "the amount in the column that shows this unit's share (Betrag der Einheit), as a "
-    "positive number, and leave amount unset. Include both umlagefaehige and "
-    "nicht umlagefaehige positions; leave out income (Einnahmen), subtotals, totals, "
+    "positive number, and leave amount unset. Include both umlagefähige and "
+    "nicht umlagefähige positions; leave out income (Einnahmen), subtotals, totals, "
     "balances (Saldo/Abrechnungsspitze) and per-unit special costs of other units. Set "
-    "billing_year to the year the statement covers."
+    "billing_year to the year the statement covers.\n\n"
+    "Copy names and descriptions exactly as printed, with German Umlaute and ß "
+    "(ä, ö, ü, ß); never transliterate them to ae, oe, ue or ss."
 )
 
 EXTRACT_INVOICE_TOOL = {
@@ -41,11 +43,11 @@ EXTRACT_INVOICE_TOOL = {
                 "description": (
                     "Best-guess § 2 BetrKV cost type code (1-17) this invoice likely belongs "
                     "to, or null if unclear. 1=Grundsteuer, 2=Wasserversorgung, "
-                    "3=Entwaesserung, 4=Heizung, 5=Warmwasser, 6=Heizung+Warmwasser verbunden, 7=Aufzug, "
-                    "8=Strassenreinigung/Muellabfuhr, 9=Gebaeudereinigung/Ungeziefer, "
+                    "3=Entwässerung, 4=Heizung, 5=Warmwasser, 6=Heizung+Warmwasser verbunden, 7=Aufzug, "
+                    "8=Straßenreinigung/Müllabfuhr, 9=Gebäudereinigung/Ungeziefer, "
                     "10=Gartenpflege, 11=Beleuchtung, 12=Schornsteinreinigung, "
                     "13=Versicherung, 14=Hauswart, 15=Gemeinschaftsantenne/Kabel/SAT, "
-                    "16=Waeschepflege, 17=Sonstige. "
+                    "16=Wäschepflege, 17=Sonstige. "
                     "If this looks like a repair/maintenance invoice (Reparatur, "
                     "Instandhaltung) rather than a recurring operating cost, set this to "
                     "null and set likely_non_apportionable to true instead."
@@ -83,7 +85,7 @@ EXTRACT_INVOICE_TOOL = {
                             "type": ["integer", "null"],
                             "description": "Same 1-17 BetrKV code scale as the top-level "
                             "field, or null if the position is not apportionable "
-                            "(Verwaltergebuehr, Ruecklage, Bankgebuehren, repairs).",
+                            "(Verwaltergebühr, Rücklage, Bankgebühren, repairs).",
                         },
                     },
                     "required": ["description", "amount"],
