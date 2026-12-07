@@ -19,7 +19,7 @@ from telegram.ext import Application, ApplicationBuilder, ContextTypes, TypeHand
 
 from bot.auth import Whitelist, gatekeeper
 from bot.handlers.commands import CALLBACK_HANDLERS, COMMAND_HANDLERS
-from bot.handlers.invoice_intake import invoice_conversation
+from bot.handlers.invoice_intake import UNSUPPORTED_FILE_HANDLER, invoice_conversation
 from bot.handlers.mieterwechsel import mieterwechsel_conversation
 from bot.handlers.pending import PENDING_HANDLER
 from bot.handlers.wealth import (
@@ -76,6 +76,7 @@ def build_application() -> Application:
     application.add_handler(update_cash_conversation)
     application.add_handler(mieterwechsel_conversation)
     application.add_handler(invoice_conversation)
+    application.add_handler(UNSUPPORTED_FILE_HANDLER)
 
     return application
 

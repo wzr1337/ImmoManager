@@ -7,6 +7,7 @@ the whole invoice, per CLAUDE.md's "one extraction call per invoice"."""
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -32,7 +33,22 @@ from config.cost_types import (
 )
 from db.repositories import invoice_repo, property_repo
 
+logger = logging.getLogger(__name__)
+
 CHOOSE_PROPERTY, CHOOSE_COST_TYPE, CONFIRM, EDIT_AMOUNT = range(4)
+
+# Formats the extraction model reads; HEIC (iPhone "send as file") is not one of them.
+_IMAGE_SUFFIXES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+_MEDIA_TYPES = {".pdf": PDF_MEDIA_TYPE, **{v: k for k, v in _IMAGE_SUFFIXES.items()}}
+
+
+def suffix_for_mime(mime_type: str | None) -> str | None:
+    return _IMAGE_SUFFIXES.get(mime_type or "")
+
+
+def media_type_for(path: Path) -> str:
+    return _MEDIA_TYPES[path.suffix]
+
 
 _MEDIA_GROUP_DEBOUNCE_SECONDS = 1.5
 # Telegram Bot API: bots cannot download files larger than 20 MB via getFile.
@@ -40,6 +56,7 @@ _TELEGRAM_DOWNLOAD_LIMIT_BYTES = 20 * 1024 * 1024
 
 
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    logger.info("invoice upload received: photo")
     settings = get_settings(context)
     photo = update.message.photo[-1]  # largest size
     file = await photo.get_file()
@@ -65,7 +82,43 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return ConversationHandler.END  # this update's pages already queued by the first handler
 
 
+async def on_image_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    document = update.message.document
+    logger.info("invoice upload received: image file (%s)", document.mime_type)
+    suffix = suffix_for_mime(document.mime_type)
+    if suffix is None:
+        await update.message.reply_text(
+            f"I cannot read {document.mime_type} files. Send the page as a photo "
+            "(not as a file) or as a PDF."
+        )
+        return ConversationHandler.END
+    if document.file_size is not None and document.file_size > _TELEGRAM_DOWNLOAD_LIMIT_BYTES:
+        await update.message.reply_text(
+            "This file is larger than 20 MB, which Telegram does not let bots download. "
+            "Send it as a photo instead."
+        )
+        return ConversationHandler.END
+
+    settings = get_settings(context)
+    file = await document.get_file()
+    incoming_dir = settings.invoices_dir / "incoming"
+    incoming_dir.mkdir(parents=True, exist_ok=True)
+    file_path = incoming_dir / f"{uuid.uuid4()}{suffix}"
+    await file.download_to_drive(str(file_path))
+    return await _process_invoice(update, context, [file_path])
+
+
+async def on_unsupported_file(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    document = update.message.document
+    logger.info("unsupported upload ignored: %s", document.mime_type)
+    await update.message.reply_text(
+        f"I cannot process {document.mime_type or 'this'} files. "
+        "Send invoices and letters as a photo or a PDF."
+    )
+
+
 async def on_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    logger.info("invoice upload received: pdf")
     document = update.message.document
     if document.file_size is not None and document.file_size > _TELEGRAM_DOWNLOAD_LIMIT_BYTES:
         await update.message.reply_text(
@@ -93,7 +146,7 @@ async def _process_invoice(
             model_id=settings.bedrock_model_id,
             aws_region=settings.aws_region,
             image_bytes_list=[p.read_bytes() for p in file_paths],
-            media_type=PDF_MEDIA_TYPE if file_paths[0].suffix == ".pdf" else "image/jpeg",
+            media_type=media_type_for(file_paths[0]),
         )
     # Any failure here (timeout, API error, bad response shape) should degrade to
     # Retry/Enter-manually, not crash the bot -- a broad catch is deliberate at this
@@ -411,6 +464,7 @@ invoice_conversation = ConversationHandler(
     entry_points=[
         MessageHandler(filters.PHOTO, on_photo),
         MessageHandler(filters.Document.PDF, on_pdf),
+        MessageHandler(filters.Document.IMAGE, on_image_document),
     ],
     states={
         CHOOSE_PROPERTY: [CallbackQueryHandler(receive_property, pattern=r"^invprop:\d+$")],
@@ -424,4 +478,11 @@ invoice_conversation = ConversationHandler(
         EDIT_AMOUNT: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_amount_edit)],
     },
     fallbacks=[CommandHandler("cancel", cancel)],
+    # A new upload while an earlier one still waits for its property or cost type
+    # would otherwise match no handler and be dropped without a reply.
+    allow_reentry=True,
+)
+
+UNSUPPORTED_FILE_HANDLER = MessageHandler(
+    filters.Document.ALL & ~filters.Document.PDF & ~filters.Document.IMAGE, on_unsupported_file
 )
