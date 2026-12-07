@@ -138,7 +138,7 @@ def _add_cost_items_annex(doc: Document) -> None:
         )
     table.add_row().cells[0].text = "{%tr endfor %}"
     table.add_row().cells[0].text = "{%tr endfor %}"
-    _set_widths(table, [Cm(2), Cm(4.5), Cm(8.5), Cm(2)])
+    _set_widths(table, [Cm(2), Cm(5.5), Cm(7.5), Cm(2)])
     group.cells[0].merge(group.cells[2])
 
     doc.add_paragraph("{%p endif %}")
