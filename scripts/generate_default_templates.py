@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.shared import Pt
+from docx.shared import Cm, Pt
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "docgen" / "templates"
 
@@ -38,8 +38,20 @@ def _add_header_block(doc: Document, title: str) -> None:
     )
 
 
+def _set_cell(cell, text: str, *, size: Pt | None = None, bold: bool = False) -> None:
+    cell.text = text
+    for run in cell.paragraphs[0].runs:
+        run.bold = bold
+        if size is not None:
+            run.font.size = size
+
+
 def _add_repeating_row_table(
-    doc: Document, headers: list[str], loop_var: str, loop_iter: str
+    doc: Document,
+    headers: list[str],
+    loop_var: str,
+    loop_iter: str,
+    font_size: Pt | None = None,
 ) -> Document.tables:
     table = doc.add_table(rows=0, cols=len(headers))
     table.style = "Table Grid"
@@ -47,9 +59,7 @@ def _add_repeating_row_table(
 
     header_row = table.add_row()
     for cell, text in zip(header_row.cells, headers):
-        cell.text = text
-        for run in cell.paragraphs[0].runs:
-            run.bold = True
+        _set_cell(cell, text, size=font_size, bold=True)
 
     control_start = table.add_row()
     control_start.cells[0].text = f"{{%tr for {loop_var} in {loop_iter} %}}"
@@ -62,24 +72,30 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     title = "Betriebskostenabrechnung" + (" (Garage)" if garage else "")
     _add_header_block(doc, title)
 
-    headers = [
-        "Kostenart",
-        "Gesamtkosten Gebäude",
-        "Verteilerschlüssel",
-        "Ihr Anteil (Berechnung)",
-        "Betrag",
+    # 8 pt and a wide calculation column keep the formula on one line per cost type.
+    columns = [
+        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.4)),
+        ("Gesamtkosten", "{{ line.total_building_cost }}", Cm(2.1)),
+        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.4)),
+        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(6.3)),
+        ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8)),
     ]
-    table = _add_repeating_row_table(doc, headers, "line", "cost_lines")
+    font_size = Pt(8)
+    table = _add_repeating_row_table(
+        doc, [header for header, _, _ in columns], "line", "cost_lines", font_size
+    )
 
     template_row = table.add_row()
-    template_row.cells[0].text = "{{ line.cost_type_name }}"
-    template_row.cells[1].text = "{{ line.total_building_cost }}"
-    template_row.cells[2].text = "{{ line.distribution_key_description }}"
-    template_row.cells[3].text = "{{ line.tenant_share_calculation }}"
-    template_row.cells[4].text = "{{ line.tenant_share_amount }}"
+    for cell, (_, placeholder, _) in zip(template_row.cells, columns):
+        _set_cell(cell, placeholder, size=font_size)
 
     control_end = table.add_row()
     control_end.cells[0].text = "{%tr endfor %}"
+
+    table.autofit = False
+    for row in table.rows:
+        for cell, (_, _, width) in zip(row.cells, columns):
+            cell.width = width
 
     doc.add_paragraph()
     p = doc.add_paragraph()
@@ -88,11 +104,7 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     p.add_run("{{ balance_label }}: {{ balance }}").bold = True
 
     doc.add_paragraph()
-    doc.add_paragraph(
-        "Diese Abrechnung muss Ihnen gemäß § 556 Abs. 3 BGB spätestens bis zum "
-        "{{ deadline_date }} zugegangen sein. Die zugrunde liegenden Belege können "
-        "bei Bedarf eingesehen werden."
-    )
+    doc.add_paragraph("Die Belege können Sie nach Absprache bei uns einsehen.")
 
     filename = "betriebskostenabrechnung_garage.docx" if garage else "betriebskostenabrechnung.docx"
     doc.save(TEMPLATES_DIR / filename)

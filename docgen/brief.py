@@ -50,32 +50,26 @@ def _sender_fields(landlord: LandlordProfile, today: date) -> dict:
 def abrechnung_anschreiben(
     statement: BetriebskostenStatement, landlord: LandlordProfile, *, today: date
 ) -> dict:
-    owed = statement.balance > 0
     amount = fmt_money(abs(statement.balance))
-    period = (
-        f"{fmt_date(statement.billing_period_start)} bis {fmt_date(statement.billing_period_end)}"
-    )
     outcome = (
-        f"Daraus ergibt sich eine Nachzahlung von {amount}. Bitte überweisen Sie diesen "
-        "Betrag auf das unten genannte Konto."
-        if owed
-        else f"Daraus ergibt sich ein Guthaben von {amount}, das wir Ihnen erstatten."
+        f"Es ergibt sich eine Nachzahlung von {amount}. Bitte überweisen Sie den Betrag "
+        "innerhalb von 30 Tagen auf das Mietkonto."
+        if statement.balance > 0
+        else f"Es ergibt sich ein Guthaben von {amount}. Wir überweisen es Ihnen in den "
+        "nächsten Tagen."
     )
+    year = statement.billing_period_end.year
     return {
         **_sender_fields(landlord, today),
         "empfaenger": [statement.tenant_name, *statement.tenant_address.split(", ")],
         "betreff": f"Betriebskostenabrechnung {statement.billing_period_end.year}",
         "body": [
             f"Guten Tag {statement.tenant_name},",
+            f"anbei die Betriebskostenabrechnung {year} für {statement.property_label}.",
             (
-                "anbei erhalten Sie die Betriebskostenabrechnung für "
-                f"{statement.property_label}, {statement.unit_label}, für den Zeitraum {period}."
+                f"Ihr Anteil an den Kosten beträgt {fmt_money(statement.total_tenant_cost)}, "
+                f"Ihre Vorauszahlungen {fmt_money(statement.advance_payments_total)}. {outcome}"
             ),
-            (
-                f"Ihre Kosten betragen {fmt_money(statement.total_tenant_cost)}, abzüglich Ihrer "
-                f"Vorauszahlungen von {fmt_money(statement.advance_payments_total)}. {outcome}"
-            ),
-            "Die Aufstellung der Kosten und Verteilerschlüssel finden Sie in der Anlage.",
             f"{_GREETING_CLOSING}\n{landlord.name}",
         ],
     }
@@ -122,10 +116,12 @@ def nachtrag_anschreiben(
     tenant: Tenant,
     unit_label: str,
     terms: AgreedAdjustment,
+    contract_start: date,
     reply_by: date,
     today: date,
 ) -> dict:
     effective = fmt_date(terms.effective_date)
+    percent = str(terms.percent).replace(".", ",")
     return {
         **_sender_fields(landlord, today),
         "empfaenger": [tenant.full_name, tenant.street, f"{tenant.postal_code} {tenant.city}"],
@@ -133,23 +129,21 @@ def nachtrag_anschreiben(
         "body": [
             f"Guten Tag {tenant.full_name},",
             (
-                f"für {unit_label} schlagen wir Ihnen ab {effective} eine "
-                "einvernehmliche Anpassung des Mietvertrags vor. Die Einzelheiten finden Sie im "
-                "beiliegenden Nachtrag:"
+                f"die Miete für {unit_label} ist seit Mietbeginn am {fmt_date(contract_start)} "
+                f"unverändert. Ab dem {effective} möchten wir sie um {percent} % auf "
+                f"{fmt_money(terms.new_rent)} anheben."
             ),
             (
-                f"- Nettokaltmiete: {fmt_money(terms.new_rent)} statt "
-                f"{fmt_money(terms.current_rent)} (+{terms.percent} %)\n"
-                "- Betriebskosten: Umlage aller anfallenden Betriebskosten nach der "
-                "Betriebskostenverordnung, auch Wasser und Abwasser\n"
-                f"- Vorauszahlung: {fmt_money(terms.new_vorauszahlung)} statt "
-                f"{fmt_money(terms.current_vorauszahlung)}\n"
-                f"- Monatlich insgesamt: {fmt_money(terms.new_total)} statt "
-                f"{fmt_money(terms.current_total)}"
+                "Außerdem sollen künftig alle Betriebskosten umgelegt werden, die für die Wohnung "
+                "tatsächlich anfallen, auch Wasser und Abwasser. Die monatliche Vorauszahlung "
+                f"steigt dafür von {fmt_money(terms.current_vorauszahlung)} auf "
+                f"{fmt_money(terms.new_vorauszahlung)}. Insgesamt zahlen Sie dann monatlich "
+                f"{fmt_money(terms.new_total)} statt {fmt_money(terms.current_total)}."
             ),
             (
-                "Wenn Sie einverstanden sind, senden Sie uns bitte ein unterschriebenes Exemplar "
-                f"bis zum {fmt_date(reply_by)} zurück. Für Fragen stehen wir gern zur Verfügung."
+                "Der Nachtrag zum Mietvertrag liegt in zwei Exemplaren bei. Wenn Sie "
+                "einverstanden sind, schicken Sie uns bitte ein unterschriebenes Exemplar bis zum "
+                f"{fmt_date(reply_by)} zurück."
             ),
             f"{_GREETING_CLOSING}\n{landlord.name}",
         ],

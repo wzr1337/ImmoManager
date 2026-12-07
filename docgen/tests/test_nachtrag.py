@@ -93,6 +93,7 @@ class TestNachtragAnschreiben:
             tenant=TENANT,
             unit_label="Wohnung 102 (EG)",
             terms=_terms(),
+            contract_start=date(2025, 3, 15),
             reply_by=date(2027, 1, 31),
             today=date(2026, 12, 7),
         )
@@ -104,3 +105,4 @@ class TestNachtragAnschreiben:
         assert "bis zum 31.01.2027" in text
         assert len(content["betreff"]) <= 40
         assert "Wohnung Wohnung" not in text
+        assert "seit Mietbeginn am 15.03.2025" in text

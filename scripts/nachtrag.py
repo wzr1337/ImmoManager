@@ -71,6 +71,7 @@ def main() -> None:
             tenant=tenant,
             unit_label=unit.label,
             terms=terms,
+            contract_start=contract.start_date,
             reply_by=args.reply_by,
             today=date.today(),
         ),

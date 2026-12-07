@@ -1,5 +1,9 @@
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
+
+from docx import Document
+from docx.shared import Pt
 
 from calc_engine import statement as st
 from calc_engine.tests.fixtures import calberlah_worked_example as fx
@@ -70,6 +74,44 @@ class TestRenderBetriebskosten:
             document_type="betriebskosten",
         )
         assert output.exists()
+
+
+def _render_betriebskosten(tmp_path, landlord=LANDLORD) -> Path:
+    context = context_builder.betriebskosten_context(_betriebskosten_statement(), landlord)
+    return render.render_statement(
+        template_path=TEMPLATES_DIR / "betriebskostenabrechnung.docx",
+        context=context,
+        output_dir=tmp_path,
+        property_slug="hauptstr-37",
+        unit_label="1.OG links",
+        tenant_lastname="Bartsch",
+        billing_year=2025,
+        document_type="betriebskosten",
+    )
+
+
+class TestBetriebskostenLayout:
+    def test_ampersand_in_landlord_name_survives(self, tmp_path):
+        landlord = replace(LANDLORD, name="Erika & Max Vermieter")
+
+        text = "\n".join(
+            p.text for p in Document(_render_betriebskosten(tmp_path, landlord)).paragraphs
+        )
+
+        assert "Erika & Max Vermieter" in text
+
+    def test_cost_table_uses_small_font_so_the_calculation_fits(self, tmp_path):
+        table = Document(_render_betriebskosten(tmp_path)).tables[0]
+
+        sizes = {
+            run.font.size
+            for row in table.rows
+            for cell in row.cells
+            for paragraph in cell.paragraphs
+            for run in paragraph.runs
+            if run.text.strip()
+        }
+        assert sizes == {Pt(8)}
 
 
 class TestRenderWasser:

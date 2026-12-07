@@ -33,7 +33,8 @@ def render_statement(
     output_path = output_dir / filename
 
     doc = DocxTemplate(template_path)
-    doc.render(context)
+    # Without autoescape a bare '&' (e.g. in the landlord name) breaks the XML run.
+    doc.render(context, autoescape=True)
     doc.save(output_path)
 
     _check_no_unresolved_placeholders(output_path)
