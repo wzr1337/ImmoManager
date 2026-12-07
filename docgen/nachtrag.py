@@ -28,15 +28,23 @@ _BETRKV_EXAMPLES = (
 _SONSTIGE = ("Wartung der Feuerlöscher", "Wartung der Rauchwarnmelder")
 
 
+def _add_paragraph(doc, text: str) -> None:
+    paragraph = doc.add_paragraph()
+    for index, piece in enumerate(text.split("**")):
+        if piece:
+            paragraph.add_run(piece).bold = index % 2 == 1
+
+
 def _clauses(terms: AgreedAdjustment) -> list[tuple[str, list[str]]]:
-    effective = fmt_date(terms.effective_date)
+    effective = f"**{fmt_date(terms.effective_date)}**"
+    plain_effective = fmt_date(terms.effective_date)
     return [
         (
             "§ 1 Miete",
             [
                 (
                     f"Die monatliche Nettokaltmiete wird mit Wirkung ab {effective} einvernehmlich "
-                    f"von {fmt_money(terms.current_rent)} auf {fmt_money(terms.new_rent)} angepasst "
+                    f"von {fmt_money(terms.current_rent)} auf **{fmt_money(terms.new_rent)}** angepasst "
                     f"(+{terms.percent} %)."
                 ),
             ],
@@ -45,7 +53,7 @@ def _clauses(terms: AgreedAdjustment) -> list[tuple[str, list[str]]]:
             "§ 2 Betriebskosten",
             [
                 (
-                    f"(1) Abweichend von § 3 Abs. 1 des Mietvertrags trägt der Mieter ab {effective} "
+                    f"(1) Abweichend von § 3 Abs. 1 des Mietvertrags trägt der Mieter ab {plain_effective} "
                     "die Betriebskosten im Sinne von § 2 Nr. 1 bis 17 der Betriebskostenverordnung "
                     "(BetrKV) in der jeweils geltenden Fassung, soweit sie für die Wohnung anfallen. "
                     f"Dazu gehören insbesondere: {_BETRKV_EXAMPLES}."
@@ -72,7 +80,7 @@ def _clauses(terms: AgreedAdjustment) -> list[tuple[str, list[str]]]:
             [
                 (
                     f"Die monatliche Vorauszahlung auf die Betriebskosten beträgt ab {effective} "
-                    f"{fmt_money(terms.new_vorauszahlung)} (bisher "
+                    f"**{fmt_money(terms.new_vorauszahlung)}** (bisher "
                     f"{fmt_money(terms.current_vorauszahlung)}). Über die Vorauszahlungen wird "
                     "jährlich abgerechnet."
                 ),
@@ -84,7 +92,7 @@ def _clauses(terms: AgreedAdjustment) -> list[tuple[str, list[str]]]:
                 (
                     f"Ab {effective} sind monatlich zu zahlen: Nettokaltmiete "
                     f"{fmt_money(terms.new_rent)} zuzüglich Betriebskostenvorauszahlung "
-                    f"{fmt_money(terms.new_vorauszahlung)}, insgesamt {fmt_money(terms.new_total)} "
+                    f"{fmt_money(terms.new_vorauszahlung)}, insgesamt **{fmt_money(terms.new_total)}** "
                     f"(bisher {fmt_money(terms.current_total)})."
                 ),
             ],
@@ -128,7 +136,7 @@ def render_nachtrag(
     for heading, paragraphs in _clauses(terms):
         doc.add_heading(heading, level=2)
         for text in paragraphs:
-            doc.add_paragraph(text)
+            _add_paragraph(doc, text)
 
     doc.add_paragraph()
     signatures = doc.add_table(rows=3, cols=2)

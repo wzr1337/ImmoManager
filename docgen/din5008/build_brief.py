@@ -22,22 +22,32 @@ MARKER = {
 }
 
 
+def _run(p, rpr, bold):
+    r = p.makeelement(qn("w:r"), {})
+    props = copy.deepcopy(rpr) if rpr is not None else r.makeelement(qn("w:rPr"), {})
+    if bold:
+        props.insert(0, props.makeelement(qn("w:b"), {}))
+    if len(props) or rpr is not None:
+        r.append(props)
+    return r
+
+
 def fill_runs(p, text, rpr):
-    """Text -> Runs; \\n = Zeilenumbruch, \\t = Tab."""
+    """Text -> Runs; \\n = Zeilenumbruch, \\t = Tab, **fett**."""
     for i, line in enumerate(text.split("\n")):
         for j, part in enumerate(line.split("\t")):
-            r = p.makeelement(qn("w:r"), {})
-            if rpr is not None:
-                r.append(copy.deepcopy(rpr))
-            if i and not j:
-                r.append(r.makeelement(qn("w:br"), {}))
-            if j:
-                r.append(r.makeelement(qn("w:tab"), {}))
-            if part:
-                t = r.makeelement(qn("w:t"), {"{http://www.w3.org/XML/1998/namespace}space": "preserve"})
-                t.text = part
-                r.append(t)
-            p.append(r)
+            for k, piece in enumerate(part.split("**")):
+                r = _run(p, rpr, bold=k % 2 == 1)
+                if i and not j and not k:
+                    r.append(r.makeelement(qn("w:br"), {}))
+                if j and not k:
+                    r.append(r.makeelement(qn("w:tab"), {}))
+                if piece:
+                    t = r.makeelement(qn("w:t"), {"{http://www.w3.org/XML/1998/namespace}space": "preserve"})
+                    t.text = piece
+                    r.append(t)
+                if len(r):
+                    p.append(r)
 
 
 def set_paragraphs(tb, lines, proto_idx=0):

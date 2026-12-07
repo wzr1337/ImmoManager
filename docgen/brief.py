@@ -50,7 +50,7 @@ def _sender_fields(landlord: LandlordProfile, today: date) -> dict:
 def abrechnung_anschreiben(
     statement: BetriebskostenStatement, landlord: LandlordProfile, *, today: date
 ) -> dict:
-    amount = fmt_money(abs(statement.balance))
+    amount = f"**{fmt_money(abs(statement.balance))}**"
     outcome = (
         f"Es ergibt sich eine Nachzahlung von {amount}. Bitte überweisen Sie den Betrag "
         "innerhalb von 30 Tagen auf das Mietkonto."
@@ -95,13 +95,13 @@ def mieterhoehung_schreiben(
             (
                 f"für {unit_label} ({property_address}) bitten wir Sie um Zustimmung "
                 f"zur Erhöhung der monatlichen Nettokaltmiete von {fmt_money(current_rent)} auf "
-                f"{fmt_money(check.new_rent)}. Das entspricht einer Erhöhung um "
+                f"**{fmt_money(check.new_rent)}**. Das entspricht einer Erhöhung um "
                 f"{fmt_money(check.new_rent - current_rent)} ({check.increase_pct} %). "
-                f"Die erhöhte Miete soll ab {fmt_date(check.effective_date)} gelten."
+                f"Die erhöhte Miete soll ab **{fmt_date(check.effective_date)}** gelten."
             ),
             f"Begründung: {begruendung}",
             (
-                f"Bitte stimmen Sie der Erhöhung bis zum {fmt_date(check.zustimmungsfrist_end)} "
+                f"Bitte stimmen Sie der Erhöhung bis zum **{fmt_date(check.zustimmungsfrist_end)}** "
                 "schriftlich oder in Textform zu. Bei Zustimmung schulden Sie die erhöhte Miete "
                 f"gemäß § 558b BGB ab {fmt_date(check.effective_date)}."
             ),
@@ -120,7 +120,7 @@ def nachtrag_anschreiben(
     reply_by: date,
     today: date,
 ) -> dict:
-    effective = fmt_date(terms.effective_date)
+    effective = f"**{fmt_date(terms.effective_date)}**"
     percent = str(terms.percent).replace(".", ",")
     return {
         **_sender_fields(landlord, today),
@@ -131,19 +131,19 @@ def nachtrag_anschreiben(
             (
                 f"die Miete für {unit_label} ist seit Mietbeginn am {fmt_date(contract_start)} "
                 f"unverändert. Ab dem {effective} möchten wir sie um {percent} % auf "
-                f"{fmt_money(terms.new_rent)} anheben."
+                f"**{fmt_money(terms.new_rent)}** anheben."
             ),
             (
                 "Außerdem sollen künftig alle Betriebskosten umgelegt werden, die für die Wohnung "
                 "tatsächlich anfallen, auch Wasser und Abwasser. Die monatliche Vorauszahlung "
                 f"steigt dafür von {fmt_money(terms.current_vorauszahlung)} auf "
-                f"{fmt_money(terms.new_vorauszahlung)}. Insgesamt zahlen Sie dann monatlich "
-                f"{fmt_money(terms.new_total)} statt {fmt_money(terms.current_total)}."
+                f"**{fmt_money(terms.new_vorauszahlung)}**. Insgesamt zahlen Sie dann monatlich "
+                f"**{fmt_money(terms.new_total)}** statt {fmt_money(terms.current_total)}."
             ),
             (
                 "Der Nachtrag zum Mietvertrag liegt in zwei Exemplaren bei. Wenn Sie "
                 "einverstanden sind, schicken Sie uns bitte ein unterschriebenes Exemplar bis zum "
-                f"{fmt_date(reply_by)} zurück."
+                f"**{fmt_date(reply_by)}** zurück."
             ),
             f"{_GREETING_CLOSING}\n{landlord.name}",
         ],

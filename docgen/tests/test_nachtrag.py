@@ -45,8 +45,11 @@ class TestBuildTerms:
 
 
 def _text(path) -> str:
+    from docx import Document
+
     with zipfile.ZipFile(path) as archive:
-        return archive.read("word/document.xml").decode("utf-8")
+        xml = archive.read("word/document.xml").decode("utf-8")
+    return xml + "\n".join(p.text for p in Document(str(path)).paragraphs)
 
 
 class TestNachtragDocument:
@@ -98,7 +101,7 @@ class TestNachtragAnschreiben:
             today=date(2026, 12, 7),
         )
 
-        text = " ".join(content["body"])
+        text = " ".join(content["body"]).replace("**", "")
         assert "432,60 €" in text
         assert "87,00 €" in text
         assert "519,60 €" in text
@@ -127,3 +130,24 @@ class TestNachtragHouseStyle:
         assert "Max Vermieter" in " ".join(p.text for p in section.header.paragraphs)
         assert "NUMPAGES" in section.footer._element.xml
         assert doc.styles["Heading 2"].font.color.theme_color is None
+
+
+class TestNachtragKeyFiguresBold:
+    def test_new_rent_advance_total_and_date_are_bold(self, tmp_path):
+        from docx import Document
+
+        path = nachtrag.render_nachtrag(
+            terms=_terms(),
+            landlord=LANDLORD,
+            tenant=TENANT,
+            unit_label="Wohnung 102 (EG)",
+            property_address="Hansaplatz 22, 38448 Wolfsburg",
+            contract_start=date(2025, 3, 15),
+            output_path=tmp_path / "nachtrag.docx",
+        )
+
+        doc = Document(str(path))
+        bold = {run.text for p in doc.paragraphs for run in p.runs if run.bold}
+        for figure in ("432,60 €", "87,00 €", "519,60 €", "01.03.2027"):
+            assert figure in bold
+        assert "**" not in _text(path)

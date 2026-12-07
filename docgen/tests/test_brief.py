@@ -55,7 +55,7 @@ class TestAbrechnungAnschreiben:
             _statement(Decimal("234.56")), LANDLORD, today=date(2026, 11, 13)
         )
 
-        text = " ".join(content["body"])
+        text = " ".join(content["body"]).replace("**", "")
         assert "Nachzahlung von 234,56 €" in text
         assert content["empfaenger"] == ["Erika Beispiel", "Beispielstr. 5", "20095 Hamburg"]
         assert content["betreff"] == "Betriebskostenabrechnung 2025"
@@ -65,7 +65,7 @@ class TestAbrechnungAnschreiben:
             _statement(Decimal("-50.00")), LANDLORD, today=date(2026, 11, 13)
         )
 
-        assert "Guthaben von 50,00 €" in " ".join(content["body"])
+        assert "Guthaben von **50,00 €**" in " ".join(content["body"])
 
     def test_sender_line_fits_the_return_address_field(self):
         content = brief.abrechnung_anschreiben(
@@ -137,7 +137,7 @@ class TestMieterhoehungSchreiben:
             today=date(2026, 11, 13),
         )
 
-        text = " ".join(content["body"])
+        text = " ".join(content["body"]).replace("**", "")
         assert "700,00 € auf 721,00 €" in text
         assert "ab 01.02.2027" in text
         assert "bis zum 31.01.2027" in text
@@ -153,3 +153,49 @@ class TestRender:
         path = brief.render_brief(content, tmp_path / "brief.docx")
 
         assert "Betriebskostenabrechnung 2025" in _document_text(path)
+
+
+def _bold_texts(path) -> list[str]:
+    from docx import Document
+    from docx.oxml.ns import qn
+
+    body = Document(str(path)).element.body
+    return [
+        "".join(t.text or "" for t in run.iter(qn("w:t")))
+        for run in body.iter(qn("w:r"))
+        if run.find(qn("w:rPr")) is not None and run.find(qn("w:rPr")).find(qn("w:b")) is not None
+    ]
+
+
+class TestKeyFiguresBold:
+    def test_balance_is_bold_and_no_markup_leaks(self, tmp_path):
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("-234.56")), LANDLORD, today=date(2026, 11, 13)
+        )
+
+        path = brief.render_brief(content, tmp_path / "brief.docx")
+
+        assert "234,56 €" in _bold_texts(path)
+        assert "**" not in _document_text(path)
+
+    def test_nachtrag_letter_bolds_new_rent_total_and_reply_date(self, tmp_path):
+        content = brief.nachtrag_anschreiben(
+            landlord=LANDLORD,
+            tenant=TENANT,
+            unit_label="Wohnung 102 (EG)",
+            terms=ri.agreed_adjustment(
+                current_rent=Decimal("420.00"),
+                percent=Decimal("3"),
+                current_vorauszahlung=Decimal("70.00"),
+                new_vorauszahlung=Decimal("87.00"),
+                effective_date=date(2027, 3, 1),
+            ),
+            contract_start=date(2025, 3, 15),
+            reply_by=date(2027, 1, 31),
+            today=date(2026, 12, 7),
+        )
+
+        bold = _bold_texts(brief.render_brief(content, tmp_path / "brief.docx"))
+
+        for figure in ("432,60 €", "87,00 €", "519,60 €", "01.03.2027", "31.01.2027"):
+            assert figure in bold
