@@ -55,8 +55,8 @@ def abrechnung_anschreiben(
         f"Es ergibt sich eine Nachzahlung von {amount}. Bitte überweisen Sie den Betrag "
         "innerhalb von 30 Tagen auf das Mietkonto."
         if statement.balance > 0
-        else f"Es ergibt sich ein Guthaben von {amount}. Wir überweisen es Ihnen in den "
-        "nächsten Tagen."
+        else f"Es ergibt sich ein Guthaben von {amount}. Bitte teilen Sie uns Ihre "
+        "Bankverbindung (IBAN und Kontoinhaber) mit, dann überweisen wir Ihnen den Betrag."
     )
     year = statement.billing_period_end.year
     return {

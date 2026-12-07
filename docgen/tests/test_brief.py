@@ -67,6 +67,15 @@ class TestAbrechnungAnschreiben:
 
         assert "Guthaben von **50,00 €**" in " ".join(content["body"])
 
+    def test_guthaben_asks_for_the_tenants_bank_details(self):
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("-50.00")), LANDLORD, today=date(2026, 11, 13)
+        )
+
+        text = " ".join(content["body"])
+        assert "Bankverbindung" in text
+        assert "in den nächsten Tagen" not in text
+
     def test_sender_line_fits_the_return_address_field(self):
         content = brief.abrechnung_anschreiben(
             _statement(Decimal("1")), LANDLORD, today=date(2026, 11, 13)
