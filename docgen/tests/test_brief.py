@@ -74,6 +74,29 @@ class TestAbrechnungAnschreiben:
 
         assert len(content["absender"]) <= 60
 
+    def test_long_sender_line_falls_back_to_short_name(self):
+        landlord = LandlordProfile(
+            name="Dr. Erika Vermieterin & Max Vermieter",
+            street="Musterweg",
+            house_number="1",
+            postal_code="12345",
+            city="Musterstadt",
+            short_name="Vermieter",
+        )
+
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("1")), landlord, today=date(2026, 12, 7)
+        )
+
+        assert content["absender"] == "Vermieter, Musterweg 1, 12345 Musterstadt"
+
+    def test_sender_line_keeps_full_name_when_it_fits(self):
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("1")), LANDLORD, today=date(2026, 12, 7)
+        )
+
+        assert content["absender"] == "Max Vermieter, Musterweg 1, 12345 Musterstadt"
+
     # The DIN-5008 vorlage has fixed-size text boxes (noAutofit): a second line is
     # silently clipped, so date and subject must each fit on one line.
     def test_date_fits_the_date_field(self):

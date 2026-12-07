@@ -18,6 +18,7 @@ def _row_to_model(row: sqlite3.Row) -> LandlordProfile:
         bank_account_holder=row["bank_account_holder"],
         contact_email=row["contact_email"],
         contact_phone=row["contact_phone"],
+        short_name=row["short_name"],
     )
 
 
@@ -54,5 +55,13 @@ def upsert(conn: sqlite3.Connection, profile: LandlordProfile) -> None:
             profile.contact_email,
             profile.contact_phone,
         ),
+    )
+    conn.commit()
+
+
+def set_short_name(conn: sqlite3.Connection, short_name: str | None) -> None:
+    conn.execute(
+        "UPDATE landlord_profile SET short_name = ?, updated_at = datetime('now') WHERE id = 1",
+        (short_name,),
     )
     conn.commit()

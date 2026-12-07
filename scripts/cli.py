@@ -55,6 +55,11 @@ def cmd_set_landlord(conn, args: argparse.Namespace) -> None:
     print("Landlord profile saved.")
 
 
+def cmd_set_landlord_short_name(conn, args: argparse.Namespace) -> None:
+    landlord_repo.set_short_name(conn, args.short_name)
+    print(f"Landlord short name set to: {args.short_name}")
+
+
 def cmd_add_property(conn, args: argparse.Namespace) -> None:
     property_id = property_repo.create(
         conn,
@@ -509,6 +514,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--email")
     p.add_argument("--phone")
     p.set_defaults(func=cmd_set_landlord)
+
+    p = sub.add_parser(
+        "set-landlord-short-name",
+        help="name used in the letter return-address line when the full one is too long",
+    )
+    p.add_argument("--short-name", required=True)
+    p.set_defaults(func=cmd_set_landlord_short_name)
 
     p = sub.add_parser("add-property")
     p.add_argument("--label", required=True)

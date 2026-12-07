@@ -16,6 +16,7 @@ from models.landlord import LandlordProfile
 from models.tenant import Tenant
 
 _GREETING_CLOSING = "Mit freundlichen Grüßen"
+_ABSENDER_MAX_CHARS = 60
 
 
 def _sender_fields(landlord: LandlordProfile, today: date) -> dict:
@@ -33,9 +34,13 @@ def _sender_fields(landlord: LandlordProfile, today: date) -> dict:
         )
         if line
     ]
+    address = f"{landlord.street} {landlord.house_number}, {landlord.postal_code} {landlord.city}"
+    absender = f"{landlord.name}, {address}"
+    # The vorlage's return-address box is fixed-width and clips a second line.
+    if len(absender) > _ABSENDER_MAX_CHARS and landlord.short_name:
+        absender = f"{landlord.short_name}, {address}"
     return {
-        "absender": f"{landlord.name}, {landlord.street} {landlord.house_number}, "
-        f"{landlord.postal_code} {landlord.city}",
+        "absender": absender,
         "kontakt": contact + [""],
         "datum": f"{landlord.city}, {fmt_date(today)}",
         "footer": footer,

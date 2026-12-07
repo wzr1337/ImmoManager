@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS landlord_profile (
     contact_email TEXT,
     contact_phone TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    short_name TEXT
 );
 
 CREATE TABLE IF NOT EXISTS properties (

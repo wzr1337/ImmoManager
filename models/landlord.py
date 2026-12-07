@@ -16,6 +16,7 @@ class LandlordProfile:
     bank_account_holder: str | None = None
     contact_email: str | None = None
     contact_phone: str | None = None
+    short_name: str | None = None  # for the one-line return address on letters
 
     @property
     def address(self) -> str:
