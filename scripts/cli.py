@@ -220,6 +220,14 @@ def cmd_list_contracts(conn, args: argparse.Namespace) -> None:
         )
 
 
+def cmd_set_invoice_cost_type(conn, args: argparse.Namespace) -> None:
+    if args.cost_type not in {code for code, _label, _apportionable in all_cost_type_choices()}:
+        raise SystemExit(f"unknown cost type code: {args.cost_type} — see list-cost-types")
+    invoice_repo.set_cost_type(conn, args.invoice_id, args.cost_type)
+    kind = "apportionable" if is_apportionable_code(args.cost_type) else "non-apportionable"
+    print(f"Invoice {args.invoice_id} now cost type {args.cost_type} ({kind}).")
+
+
 def cmd_list_properties(conn, args: argparse.Namespace) -> None:
     liabilities = financing_repo.current_liability_by_property(conn)
     for p in property_repo.list_all(conn):
@@ -639,6 +647,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--postal-code", required=True)
     p.add_argument("--city", required=True)
     p.set_defaults(func=cmd_set_tenant_address)
+
+    p = sub.add_parser(
+        "set-invoice-cost-type", help="reclassify a cost entry, e.g. Hausgeld 17 -> 105"
+    )
+    p.add_argument("--invoice-id", type=int, required=True)
+    p.add_argument("--cost-type", type=int, required=True)
+    p.set_defaults(func=cmd_set_invoice_cost_type)
 
     p = sub.add_parser("list-contracts", help="contracts, tenants and cost-type lists")
     p.add_argument("--property-id", type=int, required=True)

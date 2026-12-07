@@ -114,3 +114,12 @@ def list_for_property_year(
         (property_id, billing_year),
     ).fetchall()
     return [_row_to_model(r) for r in rows]
+
+
+def set_cost_type(conn: sqlite3.Connection, entry_id: int, cost_type_code: int) -> None:
+    conn.execute(
+        "UPDATE cost_entries SET cost_type_code = ?, is_apportionable = ?, "
+        "updated_at = datetime('now') WHERE id = ?",
+        (cost_type_code, int(is_apportionable_code(cost_type_code)), entry_id),
+    )
+    conn.commit()

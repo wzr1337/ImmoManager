@@ -1,10 +1,11 @@
 import sqlite3
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from db.repositories import billing_repo, tenant_repo
+from db.repositories import billing_repo, invoice_repo, tenant_repo
 from models.tenant import Tenant
 
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
@@ -60,3 +61,25 @@ class TestSetTenantAddress:
         )
 
         assert tenant_repo.get(conn, tenant_id).address == "ehemals Hansaplatz 22, 38448 Wolfsburg"
+
+
+class TestSetInvoiceCostType:
+    def test_hausgeld_moves_out_of_the_apportionable_totals(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, entry_method) VALUES (21, 1, 17, 1, 2025, 89251, 'manual')"
+        )
+
+        invoice_repo.set_cost_type(conn, 21, 105)
+
+        assert invoice_repo.totals_by_cost_type(conn, 1, 2025) == {}
+
+    def test_moves_into_apportionable_totals(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, entry_method) VALUES (5, 1, 105, 0, 2025, 13623, 'manual')"
+        )
+
+        invoice_repo.set_cost_type(conn, 5, 8)
+
+        assert invoice_repo.totals_by_cost_type(conn, 1, 2025) == {8: Decimal("136.23")}
