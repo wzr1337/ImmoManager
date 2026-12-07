@@ -48,3 +48,13 @@ def get(conn: sqlite3.Connection, tenant_id: int) -> Tenant | None:
 def list_all(conn: sqlite3.Connection) -> list[Tenant]:
     rows = conn.execute("SELECT * FROM tenants ORDER BY last_name, first_name").fetchall()
     return [_row_to_model(r) for r in rows]
+
+
+def set_address(
+    conn: sqlite3.Connection, tenant_id: int, *, street: str, postal_code: str, city: str
+) -> None:
+    conn.execute(
+        "UPDATE tenants SET street = ?, postal_code = ?, city = ? WHERE id = ?",
+        (street, postal_code, city, tenant_id),
+    )
+    conn.commit()

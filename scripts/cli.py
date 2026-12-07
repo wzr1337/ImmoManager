@@ -189,6 +189,37 @@ def cmd_add_invoice(conn, args: argparse.Namespace) -> None:
     print(f"Invoice recorded ({kind}).")
 
 
+def cmd_delete_billing_run(conn, args: argparse.Namespace) -> None:
+    try:
+        billing_repo.delete_unsent_run(
+            conn, property_id=args.property_id, billing_year=args.billing_year
+        )
+    except ValueError as e:
+        raise SystemExit(str(e))
+    print(f"Billing run for property {args.property_id} / {args.billing_year} removed.")
+
+
+def cmd_set_tenant_address(conn, args: argparse.Namespace) -> None:
+    tenant_repo.set_address(
+        conn, args.tenant_id, street=args.street, postal_code=args.postal_code, city=args.city
+    )
+    print(f"Tenant {args.tenant_id}: {tenant_repo.get(conn, args.tenant_id).address}")
+
+
+def cmd_list_contracts(conn, args: argparse.Namespace) -> None:
+    units = {u.id: u for u in property_repo.list_units(conn, args.property_id)}
+    for contract in contract_repo.list_for_property(conn, args.property_id):
+        tenant = tenant_repo.get(conn, contract.tenant_id)
+        end = contract.end_date.isoformat() if contract.end_date else "laufend"
+        advance = Decimal(contract.monthly_vorauszahlung_nebenkosten_cents) / 100
+        codes = contract_repo.get_cost_type_allowlist(conn, contract.id) or "KEINE"
+        print(
+            f"Vertrag {contract.id}: {units[contract.unit_id].label}, Mieter {tenant.id} "
+            f"{tenant.full_name} ({tenant.address}), {contract.start_date.isoformat()} - {end}, "
+            f"Vorauszahlung {advance:.2f} EUR, Kostenarten {codes}"
+        )
+
+
 def cmd_list_properties(conn, args: argparse.Namespace) -> None:
     liabilities = financing_repo.current_liability_by_property(conn)
     for p in property_repo.list_all(conn):
@@ -594,6 +625,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--description")
     p.add_argument("--source-file")
     p.set_defaults(func=cmd_add_invoice)
+
+    p = sub.add_parser(
+        "delete-billing-run", help="remove a generated (not yet sent) run to regenerate it"
+    )
+    p.add_argument("--property-id", type=int, required=True)
+    p.add_argument("--billing-year", type=int, required=True)
+    p.set_defaults(func=cmd_delete_billing_run)
+
+    p = sub.add_parser("set-tenant-address", help="e.g. 'ehemals Hansaplatz 22' after move-out")
+    p.add_argument("--tenant-id", type=int, required=True)
+    p.add_argument("--street", required=True)
+    p.add_argument("--postal-code", required=True)
+    p.add_argument("--city", required=True)
+    p.set_defaults(func=cmd_set_tenant_address)
+
+    p = sub.add_parser("list-contracts", help="contracts, tenants and cost-type lists")
+    p.add_argument("--property-id", type=int, required=True)
+    p.set_defaults(func=cmd_list_contracts)
 
     p = sub.add_parser("list-properties")
     p.set_defaults(func=cmd_list_properties)

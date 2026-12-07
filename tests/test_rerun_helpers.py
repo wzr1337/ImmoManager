@@ -1,0 +1,62 @@
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from db.repositories import billing_repo, tenant_repo
+from models.tenant import Tenant
+
+SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
+
+
+@pytest.fixture
+def conn():
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA.read_text())
+    conn.execute("PRAGMA foreign_keys = OFF")
+    yield conn
+    conn.close()
+
+
+def _run(conn) -> int:
+    return billing_repo.create_run(
+        conn,
+        property_id=1,
+        billing_year=2025,
+        period_start=date(2025, 1, 1),
+        period_end=date(2025, 12, 31),
+    )
+
+
+class TestDeleteRun:
+    def test_generated_run_can_be_deleted_and_recreated(self, conn):
+        _run(conn)
+
+        billing_repo.delete_unsent_run(conn, property_id=1, billing_year=2025)
+
+        assert _run(conn)
+
+    def test_sent_run_is_kept(self, conn):
+        # Once a statement has gone out it is the legal record; never overwrite it silently.
+        run_id = _run(conn)
+        billing_repo.set_run_status(conn, run_id, "sent")
+
+        with pytest.raises(ValueError):
+            billing_repo.delete_unsent_run(conn, property_id=1, billing_year=2025)
+
+        assert billing_repo.get_run(conn, run_id) is not None
+
+
+class TestSetTenantAddress:
+    def test_address_is_updated(self, conn):
+        tenant_id = tenant_repo.create(
+            conn, Tenant(0, "Erika", "Beispiel", "Hansaplatz", "38448", "Wolfsburg")
+        )
+
+        tenant_repo.set_address(
+            conn, tenant_id, street="ehemals Hansaplatz 22", postal_code="38448", city="Wolfsburg"
+        )
+
+        assert tenant_repo.get(conn, tenant_id).address == "ehemals Hansaplatz 22, 38448 Wolfsburg"

@@ -139,3 +139,19 @@ def list_statements_for_run(
         )
         for r in rows
     ]
+
+
+def delete_unsent_run(conn: sqlite3.Connection, *, property_id: int, billing_year: int) -> None:
+    """Removes a run so it can be regenerated (UNIQUE property/year). Runs already
+    marked sent or closed are the record of what the tenant received and stay."""
+    row = conn.execute(
+        "SELECT id, status FROM billing_runs WHERE property_id = ? AND billing_year = ?",
+        (property_id, billing_year),
+    ).fetchone()
+    if row is None:
+        return
+    if row["status"] in ("sent", "closed"):
+        raise ValueError(f"billing run {row['id']} is {row['status']} and cannot be regenerated")
+    conn.execute("DELETE FROM billing_run_statements WHERE billing_run_id = ?", (row["id"],))
+    conn.execute("DELETE FROM billing_runs WHERE id = ?", (row["id"],))
+    conn.commit()
