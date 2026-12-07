@@ -154,7 +154,7 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     right = WD_ALIGN_PARAGRAPH.RIGHT
     columns = [
         ("Kostenart", "{{ line.cost_type_name }}", Cm(4.2), None),
-        ("Gesamtkosten Haus", "{{ line.total_building_cost }}", Cm(2.2), right),
+        ("Kosten Haus", "{{ line.total_building_cost }}", Cm(2.2), right),
         (
             "Verteilerschlüssel Anteil / gesamt",
             "{{ line.distribution_key_description }}",
@@ -179,8 +179,9 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     _set_widths(table, [width for _, _, width, _ in columns])
 
     note = doc.add_paragraph()
+    note.paragraph_format.space_before = Pt(4)
     note.add_run(
-        "Kosten Wohnung = Gesamtkosten Haus : gesamt x Anteil. "
+        "Kosten Wohnung = Kosten Haus : gesamt x Anteil. "
         "Ihr Anteil = Kosten Wohnung : Tage des Jahres x Tage Ihrer Mietzeit."
         "{% if has_weg_keys %} Für die Eigentumswohnung gilt der Verteilerschlüssel der "
         "Wohnungseigentümergemeinschaft (§ 556a Abs. 3 BGB); MEA = Miteigentumsanteile."
