@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 
 EntryMethod = Literal["manual", "telegram_ocr"]
@@ -22,6 +23,10 @@ class CostEntry:
     entry_method: EntryMethod
     ocr_confidence: float | None = None
     entered_by: str | None = None
+    weg_building_total_cents: int | None = None
+    weg_key_label: str | None = None
+    weg_key_total: Decimal | None = None
+    weg_unit_share: Decimal | None = None
 
 
 @dataclass(frozen=True)

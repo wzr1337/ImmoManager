@@ -181,6 +181,10 @@ CREATE TABLE IF NOT EXISTS cost_entries (
     ocr_confidence NUMERIC,
     ocr_raw_response TEXT,
     entered_by TEXT,
+    weg_building_total_cents INTEGER,
+    weg_key_label TEXT,
+    weg_key_total TEXT,
+    weg_unit_share TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -43,6 +43,31 @@ from docgen import brief, context_builder, render
 from docgen.render import slug
 
 
+def _weg_shares(entries: list) -> dict[int, st.WegShare]:
+    by_type: dict[int, list] = {}
+    for entry in entries:
+        by_type.setdefault(entry.cost_type_code, []).append(entry)
+    shares = {}
+    for code, group in by_type.items():
+        keyed = [e for e in group if e.weg_key_label]
+        if not keyed:
+            continue
+        keys = {(e.weg_key_label, e.weg_key_total, e.weg_unit_share) for e in keyed}
+        if len(keyed) != len(group) or len(keys) != 1:
+            raise SystemExit(
+                f"cost type {code}: either every entry carries the same WEG key or none "
+                "does (scripts.cli set-invoice-weg-key)"
+            )
+        label, key_total, unit_share = keys.pop()
+        shares[code] = st.WegShare(
+            key_label=label,
+            building_total=sum((from_cents(e.weg_building_total_cents) for e in keyed), Decimal(0)),
+            key_total=key_total,
+            unit_share=unit_share,
+        )
+    return shares
+
+
 def _decimal_default(obj):
     if isinstance(obj, Decimal):
         return str(obj)
@@ -88,16 +113,21 @@ def run(
 
     cost_totals = invoice_repo.totals_by_cost_type(conn, property_id, billing_year)
     cost_items: dict[int, list[st.CostItem]] = {}
-    for entry in invoice_repo.list_for_property_year(conn, property_id, billing_year):
-        if entry.is_apportionable:
-            cost_items.setdefault(entry.cost_type_code, []).append(
-                st.CostItem(
-                    invoice_date=entry.invoice_date,
-                    vendor_name=entry.vendor_name,
-                    description=entry.description,
-                    amount=from_cents(entry.amount_cents),
-                )
+    apportionable = [
+        e
+        for e in invoice_repo.list_for_property_year(conn, property_id, billing_year)
+        if e.is_apportionable
+    ]
+    weg_shares = _weg_shares(apportionable)
+    for entry in apportionable:
+        cost_items.setdefault(entry.cost_type_code, []).append(
+            st.CostItem(
+                invoice_date=entry.invoice_date,
+                vendor_name=entry.vendor_name,
+                description=entry.description,
+                amount=from_cents(entry.amount_cents),
             )
+        )
     if not cost_totals:
         raise SystemExit(f"no cost entries recorded for property {property_id} in {billing_year}")
 
@@ -170,6 +200,7 @@ def run(
             advance_payments_total=advance_payments_total,
             cost_type_names=contract_repo.get_cost_type_labels(conn, contract.id),
             cost_items_by_type={code: tuple(items) for code, items in cost_items.items()},
+            weg_shares_by_type=weg_shares,
         )
 
         context = context_builder.betriebskosten_context(statement, landlord)

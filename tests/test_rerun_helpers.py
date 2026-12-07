@@ -83,3 +83,26 @@ class TestSetInvoiceCostType:
         invoice_repo.set_cost_type(conn, 5, 8)
 
         assert invoice_repo.totals_by_cost_type(conn, 1, 2025) == {8: Decimal("136.23")}
+
+
+class TestWegShare:
+    def test_weg_share_round_trips(self, conn):
+        conn.execute(
+            "INSERT INTO cost_entries (id, property_id, cost_type_code, is_apportionable, "
+            "billing_year, amount_cents, entry_method) VALUES (37, 1, 8, 1, 2025, 13623, 'manual')"
+        )
+
+        invoice_repo.set_weg_share(
+            conn,
+            37,
+            key_label="MEA Whg.",
+            building_total=Decimal("9239.61"),
+            key_total=Decimal("9360"),
+            unit_share=Decimal("138"),
+        )
+
+        entry = invoice_repo.list_for_property_year(conn, 1, 2025)[0]
+        assert entry.weg_key_label == "MEA Whg."
+        assert entry.weg_building_total_cents == 923961
+        assert entry.weg_key_total == Decimal("9360")
+        assert entry.weg_unit_share == Decimal("138")

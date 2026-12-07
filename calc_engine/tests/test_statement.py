@@ -107,7 +107,7 @@ class TestBetriebskostenPresentation:
     def test_distribution_key_is_human_readable(self):
         line = _single_unit_statement().cost_lines[0]
 
-        assert line.distribution_key_description == "Wohnfläche"
+        assert line.distribution_key_description == "Wohnfläche 25 / 25 m²"
 
     def test_contract_wording_overrides_betrkv_label(self):
         line = _single_unit_statement(cost_type_names={8: "Abfallgebühren"}).cost_lines[0]
@@ -330,3 +330,48 @@ class TestCostItems:
 
     def test_lines_without_items_stay_empty(self):
         assert _single_unit_statement().cost_lines[0].items == ()
+
+
+class TestWegKey:
+    # Worked values from the WEG-Einzelabrechnung 2025 Hansaplatz 22 (Harte, 20.10.2026):
+    # Müllabfuhr 9.239,61 € x 138 / 9.360 MEA Whg. = 136,23 €;
+    # 136,23 € x 292 / 365 Tage = 108,98 € (15.03.-31.12.2025).
+    MUELL = st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("9360"), Decimal("138"))
+
+    def test_line_shows_building_total_key_and_unit_cost(self):
+        line = _single_unit_statement(weg_shares_by_type={8: self.MUELL}).cost_lines[0]
+
+        assert line.total_building_cost == Decimal("9239.61")
+        assert line.distribution_key_description == "MEA Whg. 138 / 9.360"
+        assert line.unit_cost == Decimal("136.23")
+        assert line.period_description == "292 / 365 Tage"
+        assert line.tenant_share_amount == Decimal("108.98")
+
+    def test_versicherung_on_full_mea(self):
+        # 15.833,84 € x 138 / 10.000 MEA = 218,51 €
+        share = st.WegShare("MEA", Decimal("15833.84"), Decimal("10000"), Decimal("138"))
+        line = _single_unit_statement(
+            cost_totals_by_type={13: Decimal("218.51")},
+            distribution_key_by_type={13: "wohnflaeche"},
+            weg_shares_by_type={13: share},
+            contract_start=date(2025, 1, 1),
+        ).cost_lines[0]
+
+        assert line.unit_cost == Decimal("218.51")
+        assert line.tenant_share_amount == Decimal("218.51")
+
+    def test_key_not_matching_the_booked_amount_is_rejected(self):
+        wrong = st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("10000"), Decimal("138"))
+
+        try:
+            _single_unit_statement(weg_shares_by_type={8: wrong})
+        except ValueError as error:
+            assert "136.23" in str(error)
+        else:
+            raise AssertionError("expected ValueError")
+
+    def test_without_weg_key_the_area_key_is_spelled_out(self):
+        line = _single_unit_statement().cost_lines[0]
+
+        assert line.distribution_key_description == "Wohnfläche 25 / 25 m²"
+        assert line.unit_cost == Decimal("136.23")

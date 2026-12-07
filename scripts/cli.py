@@ -228,6 +228,21 @@ def cmd_set_invoice_cost_type(conn, args: argparse.Namespace) -> None:
     print(f"Invoice {args.invoice_id} now cost type {args.cost_type} ({kind}).")
 
 
+def cmd_set_invoice_weg_key(conn, args: argparse.Namespace) -> None:
+    invoice_repo.set_weg_share(
+        conn,
+        args.invoice_id,
+        key_label=args.key,
+        building_total=args.building_total,
+        key_total=args.key_total,
+        unit_share=args.unit_share,
+    )
+    print(
+        f"Invoice {args.invoice_id}: {args.building_total} EUR x {args.unit_share} / "
+        f"{args.key_total} ({args.key})"
+    )
+
+
 def cmd_list_properties(conn, args: argparse.Namespace) -> None:
     liabilities = financing_repo.current_liability_by_property(conn)
     for p in property_repo.list_all(conn):
@@ -346,10 +361,16 @@ def cmd_list_cost_types(conn, args: argparse.Namespace) -> None:
 def cmd_list_invoices(conn, args: argparse.Namespace) -> None:
     for entry in invoice_repo.list_for_property_year(conn, args.property_id, args.billing_year):
         kind = "umlagefähig" if entry.is_apportionable else "NICHT umlagefähig"
+        weg = (
+            f" weg={entry.weg_building_total_cents / 100:.2f} x {entry.weg_unit_share} / "
+            f"{entry.weg_key_total} ({entry.weg_key_label})"
+            if entry.weg_key_label
+            else ""
+        )
         print(
             f"[{entry.id}] cost_type={entry.cost_type_code} ({kind}) "
             f"amount={entry.amount_cents / 100:.2f} vendor={entry.vendor_name} "
-            f"date={entry.invoice_date}"
+            f"date={entry.invoice_date}{weg}"
         )
 
 
@@ -654,6 +675,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--invoice-id", type=int, required=True)
     p.add_argument("--cost-type", type=int, required=True)
     p.set_defaults(func=cmd_set_invoice_cost_type)
+
+    p = sub.add_parser(
+        "set-invoice-weg-key",
+        help="building total and WEG key behind a unit's amount, from the WEG-Einzelabrechnung",
+    )
+    p.add_argument("--invoice-id", type=int, required=True)
+    p.add_argument("--building-total", type=Decimal, required=True, help="Gesamtkosten EUR")
+    p.add_argument("--key", required=True, help='key name as in the WEG statement, e.g. "MEA Whg."')
+    p.add_argument("--key-total", type=Decimal, required=True, help="Gesamtverteiler, e.g. 9360")
+    p.add_argument("--unit-share", type=Decimal, required=True, help="Anteil der Einheit, e.g. 138")
+    p.set_defaults(func=cmd_set_invoice_weg_key)
 
     p = sub.add_parser("list-contracts", help="contracts, tenants and cost-type lists")
     p.add_argument("--property-id", type=int, required=True)

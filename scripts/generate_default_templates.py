@@ -108,7 +108,7 @@ def _add_cost_items_annex(doc: Document) -> None:
     doc.add_paragraph("{%p if has_items %}")
     heading = doc.add_heading("Anlage: Zusammensetzung der Kosten", level=2)
     heading.paragraph_format.page_break_before = True
-    doc.add_paragraph("Die Kosten gesamt je Kostenart ergeben sich aus diesen Rechnungen:")
+    doc.add_paragraph("Die Kosten der Wohnung je Kostenart ergeben sich aus diesen Belegen:")
 
     font_size = Pt(8)
     right = WD_ALIGN_PARAGRAPH.RIGHT
@@ -123,9 +123,7 @@ def _add_cost_items_annex(doc: Document) -> None:
 
     group = table.add_row()
     _set_cell(group.cells[0], "{{ line.cost_type_name }}", size=font_size, bold=True)
-    _set_cell(
-        group.cells[3], "{{ line.total_building_cost }}", size=font_size, bold=True, align=right
-    )
+    _set_cell(group.cells[3], "{{ line.unit_cost }}", size=font_size, bold=True, align=right)
     for cell in group.cells:
         house_style.shade(cell, "F2F2F2")
 
@@ -151,13 +149,21 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     title = "Betriebskostenabrechnung" + (" (Garage)" if garage else "")
     _add_header_block(doc, title)
 
-    # 8 pt and a wide calculation column keep the formula on one line per cost type.
+    # BGH (docs/legal-requirements.md §6): building total, key and the arithmetic per
+    # cost type; one column per step keeps every row on one line at 8 pt.
+    right = WD_ALIGN_PARAGRAPH.RIGHT
     columns = [
-        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.7), None),
-        ("Kosten gesamt", "{{ line.total_building_cost }}", Cm(1.9), WD_ALIGN_PARAGRAPH.RIGHT),
-        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.2), None),
-        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(7.4), None),
-        ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8), WD_ALIGN_PARAGRAPH.RIGHT),
+        ("Kostenart", "{{ line.cost_type_name }}", Cm(4.2), None),
+        ("Gesamtkosten Haus", "{{ line.total_building_cost }}", Cm(2.2), right),
+        (
+            "Verteilerschlüssel Anteil / gesamt",
+            "{{ line.distribution_key_description }}",
+            Cm(4.0),
+            None,
+        ),
+        ("Kosten Wohnung", "{{ line.unit_cost }}", Cm(2.0), right),
+        ("Zeitanteil", "{{ line.period_description }}", Cm(2.4), None),
+        ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(2.0), right),
     ]
     font_size = Pt(8)
     table = _add_repeating_row_table(
@@ -171,6 +177,15 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     control_end = table.add_row()
     control_end.cells[0].text = "{%tr endfor %}"
     _set_widths(table, [width for _, _, width, _ in columns])
+
+    note = doc.add_paragraph()
+    note.add_run(
+        "Kosten Wohnung = Gesamtkosten Haus : gesamt x Anteil. "
+        "Ihr Anteil = Kosten Wohnung : Tage des Jahres x Tage Ihrer Mietzeit."
+        "{% if has_weg_keys %} Für die Eigentumswohnung gilt der Verteilerschlüssel der "
+        "Wohnungseigentümergemeinschaft (§ 556a Abs. 3 BGB); MEA = Miteigentumsanteile."
+        "{% endif %}"
+    ).font.size = Pt(8)
 
     doc.add_paragraph()
     _add_summary(

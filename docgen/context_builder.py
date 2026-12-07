@@ -40,6 +40,8 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
                 "distribution_key_description": line.distribution_key_description,
                 "tenant_share_calculation": line.tenant_share_calculation,
                 "tenant_share_amount": fmt_money(line.tenant_share_amount),
+                "unit_cost": fmt_money(line.unit_cost),
+                "period_description": line.period_description,
                 "invoices": [
                     {
                         "date": fmt_date(item.invoice_date) if item.invoice_date else "",
@@ -53,6 +55,9 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
             for line in statement.cost_lines
         ],
         "has_items": any(line.items for line in statement.cost_lines),
+        "has_weg_keys": any(
+            line.unit_cost != line.total_building_cost for line in statement.cost_lines
+        ),
         "total_tenant_cost": fmt_money(statement.total_tenant_cost),
         "advance_payments_total": fmt_money(statement.advance_payments_total),
         "balance": fmt_money(abs(statement.balance)),

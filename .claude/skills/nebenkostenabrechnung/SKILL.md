@@ -22,7 +22,7 @@ On the Pi: `.venv/bin/python -m scripts.<name>`. Before writing anything: `cp da
    `cli set-contract-cost-types --contract-id C --cost-types "1=Grundsteuer,8=Abfallgebühren,..."`
    If the user's statement contradicts the lease, quote the clause and ask.
 3. **Cost entries**: `cli list-invoices --property-id P --billing-year Y`. Billable entries must be single BetrKV positions for this unit.
-   - WEG units: take the unit's amounts from the **WEG-Einzelabrechnung for year Y** (arrives around autumn Y+1, often stored as a hausverwaltung document or a Telegram invoice of year Y+1; the bot books only its saldo). Add each position with `cli add-invoice ... --source-file`.
+   - WEG units: take the unit's amounts from the **WEG-Einzelabrechnung for year Y** (arrives around autumn Y+1, often stored as a hausverwaltung document or a Telegram invoice of year Y+1; the bot books only its saldo). Add each position with `cli add-invoice ... --source-file`, then attach its Gesamtkosten and key from the same page: `cli set-invoice-weg-key --invoice-id N --building-total 9239.61 --key "MEA Whg." --key-total 9360 --unit-share 138`. The statement must show building cost and key (BGH); `run_billing` refuses a key that does not reproduce the booked amount.
    - Hausgeld-Vorschüsse and Abrechnungsspitzen are not Betriebskosten: `cli set-invoice-cost-type --invoice-id N --cost-type 105`.
    - Grundsteuer comes from the city's Grundbesitzabgabenbescheid.
 4. **Addresses**: a former tenant without a known new address: `cli set-tenant-address --tenant-id T --street "ehemals <Straße Nr>" ...`, and ask the user for the real one.
@@ -41,6 +41,8 @@ Code changes: commit and push locally, then `git pull` on the Pi; never edit fil
 | Mistake | Fix |
 |---|---|
 | Hausgeld booked as code 17 and billed | Book the WEG positions one by one, Hausgeld to 105 |
+| Hausgeld-Mahnung/Nachzahlung billed to the tenant | Not Betriebskosten; its costs arrive with next year's WEG statement |
+| WEG position without `set-invoice-weg-key` | Statement shows only the unit amount; add building total and key |
 | Trusting "X ist umlagefähig" without reading the lease | Read § Betriebskosten, quote it |
 | Contract without cost-type list | `run_billing` then bills everything: set the list first |
 | Sending before opening the PDF | Always render and read it |

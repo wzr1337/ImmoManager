@@ -24,6 +24,10 @@ def _row_to_model(row: sqlite3.Row) -> CostEntry:
         entry_method=row["entry_method"],
         ocr_confidence=row["ocr_confidence"],
         entered_by=row["entered_by"],
+        weg_building_total_cents=row["weg_building_total_cents"],
+        weg_key_label=row["weg_key_label"],
+        weg_key_total=Decimal(row["weg_key_total"]) if row["weg_key_total"] else None,
+        weg_unit_share=Decimal(row["weg_unit_share"]) if row["weg_unit_share"] else None,
     )
 
 
@@ -121,5 +125,22 @@ def set_cost_type(conn: sqlite3.Connection, entry_id: int, cost_type_code: int) 
         "UPDATE cost_entries SET cost_type_code = ?, is_apportionable = ?, "
         "updated_at = datetime('now') WHERE id = ?",
         (cost_type_code, int(is_apportionable_code(cost_type_code)), entry_id),
+    )
+    conn.commit()
+
+
+def set_weg_share(
+    conn: sqlite3.Connection,
+    entry_id: int,
+    *,
+    key_label: str,
+    building_total: Decimal,
+    key_total: Decimal,
+    unit_share: Decimal,
+) -> None:
+    conn.execute(
+        "UPDATE cost_entries SET weg_building_total_cents = ?, weg_key_label = ?, "
+        "weg_key_total = ?, weg_unit_share = ?, updated_at = datetime('now') WHERE id = ?",
+        (to_cents(building_total), key_label, str(key_total), str(unit_share), entry_id),
     )
     conn.commit()

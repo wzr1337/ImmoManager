@@ -340,3 +340,44 @@ class TestHeaderTitlePosition:
         doc = Document(_render_betriebskosten(tmp_path))
 
         assert len(doc.styles["Header"].paragraph_format.tab_stops) == 0
+
+
+class TestWegKeyColumns:
+    def test_table_shows_building_total_key_unit_cost_and_days(self, tmp_path):
+        statement = st.build_betriebskosten_statement(
+            tenant_name="T",
+            tenant_address="A",
+            unit_label="U",
+            property_label="P",
+            property_address="PA",
+            billing_period_start=PERIOD_START,
+            billing_period_end=PERIOD_END,
+            deadline_date=DEADLINE,
+            contract_start=date(2025, 3, 15),
+            contract_end=None,
+            tenant_unit_id=1,
+            cost_totals_by_type={8: Decimal("136.23")},
+            distribution_key_by_type={8: "wohnflaeche"},
+            weight_maps={"wohnflaeche": st.WeightMap("wohnflaeche", "m²", {1: Decimal("25")})},
+            advance_payments_total=Decimal("0"),
+            weg_shares_by_type={
+                8: st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("9360"), Decimal("138"))
+            },
+        )
+        output = render.render_statement(
+            template_path=TEMPLATES_DIR / "betriebskostenabrechnung.docx",
+            context=context_builder.betriebskosten_context(statement, LANDLORD),
+            output_dir=tmp_path,
+            property_slug="p",
+            unit_label="U",
+            tenant_lastname="T",
+            billing_year=2025,
+            document_type="betriebskosten",
+        )
+        doc = Document(output)
+        cells = [c.text for t in doc.tables for r in t.rows for c in r.cells]
+        text = "\n".join(p.text for p in doc.paragraphs)
+
+        for expected in ("9.239,61 €", "MEA Whg. 138 / 9.360", "136,23 €", "292 / 365 Tage"):
+            assert expected in cells
+        assert "556a Abs. 3 BGB" in text

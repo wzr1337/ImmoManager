@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from calc_engine import co2kostaufg, heizkostenv, proration
 from calc_engine.apportionment import apportion_by_weights
@@ -38,6 +38,29 @@ def _de(value: Decimal) -> str:
 
 def _de_money(value: Decimal) -> str:
     return f"{value:.2f}".replace(".", ",")
+
+
+def _de_grouped(value: Decimal) -> str:
+    whole, _, frac = f"{value.normalize():f}".partition(".")
+    grouped = f"{int(whole):,}".replace(",", ".")
+    return f"{grouped},{frac}" if frac else grouped
+
+
+@dataclass(frozen=True)
+class WegShare:
+    """The unit's share of a cost type as the WEG-Einzelabrechnung states it: the
+    building total, the key's name, its total and the unit's share of it."""
+
+    key_label: str
+    building_total: Decimal
+    key_total: Decimal
+    unit_share: Decimal
+
+    @property
+    def unit_cost(self) -> Decimal:
+        return (self.building_total * self.unit_share / self.key_total).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
 
 @dataclass(frozen=True)
@@ -69,6 +92,8 @@ class CostTypeLine:
     distribution_key_description: str
     tenant_share_calculation: str
     tenant_share_amount: Decimal
+    unit_cost: Decimal
+    period_description: str
     items: tuple[CostItem, ...] = ()
 
 
@@ -109,6 +134,9 @@ def build_betriebskosten_statement(
     advance_payments_total: Decimal,
     cost_type_names: dict[int, str] | None = None,  # contract wording; BetrKV label otherwise
     cost_items_by_type: dict[int, tuple[CostItem, ...]] | None = None,
+    # § 556a Abs. 3 BGB: for a rented Eigentumswohnung the WEG key applies, so the
+    # booked amount is already the unit's cost and only the rental days split it.
+    weg_shares_by_type: dict[int, WegShare] | None = None,
 ) -> BetriebskostenStatement:
     occupied, total_period_days = proration.occupied_days(
         billing_period_start, billing_period_end, contract_start, contract_end
@@ -121,19 +149,40 @@ def build_betriebskosten_statement(
         # statement contradict itself.
         if items and sum((item.amount for item in items), Decimal(0)) != total_cost:
             raise ValueError(f"cost items for type {cost_type_code} do not add up to {total_cost}")
-        key = distribution_key_by_type[cost_type_code]
-        weight_map = weight_maps[key]
-        full_period_shares = apportion_by_weights(total_cost, weight_map.weights)
-        tenant_full_share = full_period_shares[tenant_unit_id]
-        tenant_share = proration.prorate_flat(tenant_full_share, occupied, total_period_days)
-
-        total_weight = sum(weight_map.weights.values())
-        tenant_weight = weight_map.weights[tenant_unit_id]
-        calculation = (
-            f"{_de_money(total_cost)} € : {_de(total_weight)} {weight_map.unit_label} "
-            f"x {_de(tenant_weight)} {weight_map.unit_label} : {total_period_days} Tage "
-            f"x {occupied} Tage"
-        )
+        weg_share = (weg_shares_by_type or {}).get(cost_type_code)
+        if weg_share is not None:
+            if weg_share.unit_cost != total_cost:
+                raise ValueError(
+                    f"WEG key for type {cost_type_code} gives {weg_share.unit_cost}, "
+                    f"booked amount is {total_cost}"
+                )
+            building_total = weg_share.building_total
+            unit_cost = total_cost
+            key_description = (
+                f"{weg_share.key_label} {_de_grouped(weg_share.unit_share)} / "
+                f"{_de_grouped(weg_share.key_total)}"
+            )
+            calculation = (
+                f"{_de_money(building_total)} € : {_de_grouped(weg_share.key_total)} "
+                f"x {_de_grouped(weg_share.unit_share)} = {_de_money(unit_cost)} € "
+                f": {total_period_days} Tage x {occupied} Tage"
+            )
+        else:
+            weight_map = weight_maps[distribution_key_by_type[cost_type_code]]
+            building_total = total_cost
+            unit_cost = apportion_by_weights(total_cost, weight_map.weights)[tenant_unit_id]
+            total_weight = sum(weight_map.weights.values())
+            tenant_weight = weight_map.weights[tenant_unit_id]
+            key_description = (
+                f"{DISTRIBUTION_KEY_LABELS[weight_map.key]} {_de_grouped(tenant_weight)} / "
+                f"{_de_grouped(total_weight)} {weight_map.unit_label}"
+            )
+            calculation = (
+                f"{_de_money(total_cost)} € : {_de(total_weight)} {weight_map.unit_label} "
+                f"x {_de(tenant_weight)} {weight_map.unit_label} : {total_period_days} Tage "
+                f"x {occupied} Tage"
+            )
+        tenant_share = proration.prorate_flat(unit_cost, occupied, total_period_days)
 
         lines.append(
             CostTypeLine(
@@ -141,11 +190,12 @@ def build_betriebskosten_statement(
                 cost_type_name=(cost_type_names or {}).get(
                     cost_type_code, label_for(cost_type_code)
                 ),
-                total_building_cost=total_cost,
-                # The unit (m², Personen, ...) already appears in the calculation column.
-                distribution_key_description=DISTRIBUTION_KEY_LABELS[weight_map.key],
+                total_building_cost=building_total,
+                distribution_key_description=key_description,
                 tenant_share_calculation=calculation,
                 tenant_share_amount=tenant_share,
+                unit_cost=unit_cost,
+                period_description=f"{occupied} / {total_period_days} Tage",
                 items=items,
             )
         )
