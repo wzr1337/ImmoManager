@@ -127,9 +127,8 @@ def build_betriebskosten_statement(
                     cost_type_code, label_for(cost_type_code)
                 ),
                 total_building_cost=total_cost,
-                distribution_key_description=(
-                    f"{DISTRIBUTION_KEY_LABELS[weight_map.key]} ({weight_map.unit_label})"
-                ),
+                # The unit (m², Personen, ...) already appears in the calculation column.
+                distribution_key_description=DISTRIBUTION_KEY_LABELS[weight_map.key],
                 tenant_share_calculation=calculation,
                 tenant_share_amount=tenant_share,
             )

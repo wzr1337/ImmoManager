@@ -107,7 +107,7 @@ class TestBetriebskostenPresentation:
     def test_distribution_key_is_human_readable(self):
         line = _single_unit_statement().cost_lines[0]
 
-        assert line.distribution_key_description == "Wohnfläche (m²)"
+        assert line.distribution_key_description == "Wohnfläche"
 
     def test_contract_wording_overrides_betrkv_label(self):
         line = _single_unit_statement(cost_type_names={8: "Abfallgebühren"}).cost_lines[0]
