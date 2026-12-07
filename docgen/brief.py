@@ -37,7 +37,7 @@ def _sender_fields(landlord: LandlordProfile, today: date) -> dict:
         "absender": f"{landlord.name}, {landlord.street} {landlord.house_number}, "
         f"{landlord.postal_code} {landlord.city}",
         "kontakt": contact + [""],
-        "datum": f"{landlord.city}, den {fmt_date(today)}",
+        "datum": f"{landlord.city}, {fmt_date(today)}",
         "footer": footer,
     }
 
@@ -59,13 +59,12 @@ def abrechnung_anschreiben(
     return {
         **_sender_fields(landlord, today),
         "empfaenger": [statement.tenant_name, *statement.tenant_address.split(", ")],
-        "betreff": f"Betriebskostenabrechnung {statement.billing_period_end.year} – "
-        f"{statement.unit_label}",
+        "betreff": f"Betriebskostenabrechnung {statement.billing_period_end.year}",
         "body": [
             f"Guten Tag {statement.tenant_name},",
             (
-                f"anbei erhalten Sie die Betriebskostenabrechnung für {statement.property_label} "
-                f"für den Zeitraum {period}."
+                "anbei erhalten Sie die Betriebskostenabrechnung für "
+                f"{statement.property_label}, {statement.unit_label}, für den Zeitraum {period}."
             ),
             (
                 f"Ihre Kosten betragen {fmt_money(statement.total_tenant_cost)}, abzüglich Ihrer "
@@ -91,7 +90,7 @@ def mieterhoehung_schreiben(
     return {
         **_sender_fields(landlord, today),
         "empfaenger": [tenant.full_name, tenant.street, f"{tenant.postal_code} {tenant.city}"],
-        "betreff": f"Mieterhöhungsverlangen gemäß § 558 BGB – {unit_label}",
+        "betreff": "Mieterhöhungsverlangen gemäß § 558 BGB",
         "body": [
             f"Guten Tag {tenant.full_name},",
             (

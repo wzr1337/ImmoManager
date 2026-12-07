@@ -58,7 +58,7 @@ class TestAbrechnungAnschreiben:
         text = " ".join(content["body"])
         assert "Nachzahlung von 234,56 €" in text
         assert content["empfaenger"] == ["Erika Beispiel", "Beispielstr. 5", "20095 Hamburg"]
-        assert content["betreff"] == "Betriebskostenabrechnung 2025 – Whg 1"
+        assert content["betreff"] == "Betriebskostenabrechnung 2025"
 
     def test_guthaben_is_refunded(self):
         content = brief.abrechnung_anschreiben(
@@ -73,6 +73,22 @@ class TestAbrechnungAnschreiben:
         )
 
         assert len(content["absender"]) <= 60
+
+    # The DIN-5008 vorlage has fixed-size text boxes (noAutofit): a second line is
+    # silently clipped, so date and subject must each fit on one line.
+    def test_date_fits_the_date_field(self):
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("1")), LANDLORD, today=date(2026, 12, 7)
+        )
+
+        assert content["datum"] == "Musterstadt, 07.12.2026"
+
+    def test_subject_fits_the_subject_field(self):
+        content = brief.abrechnung_anschreiben(
+            _statement(Decimal("1")), LANDLORD, today=date(2026, 12, 7)
+        )
+
+        assert len(content["betreff"]) <= 40
 
 
 class TestMieterhoehungSchreiben:
