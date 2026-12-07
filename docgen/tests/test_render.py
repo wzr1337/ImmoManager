@@ -333,3 +333,10 @@ class TestCostItemsAnnex:
         assert "Abfall 2. Halbjahr" in text
         assert "95,12 €" in text
         assert "{%" not in text
+
+
+class TestHeaderTitlePosition:
+    def test_no_inherited_centre_tab_in_header_style(self, tmp_path):
+        doc = Document(_render_betriebskosten(tmp_path))
+
+        assert len(doc.styles["Header"].paragraph_format.tab_stops) == 0

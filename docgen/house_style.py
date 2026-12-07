@@ -97,6 +97,13 @@ def apply(doc: Document, *, title: str, sender: str, footer: str) -> None:
             style.paragraph_format.space_before = Pt(10)
             style.paragraph_format.space_after = Pt(4)
 
+    # The default Header/Footer styles carry a centre tab at 8.25 cm that would catch
+    # the first tab, so the title would land mid-page instead of flush right.
+    for name in ("Header", "Footer"):
+        tabs = doc.styles[name].element.get_or_add_pPr().find(qn("w:tabs"))
+        if tabs is not None:
+            tabs.getparent().remove(tabs)
+
     right_edge = TEXT_WIDTH
     for section in doc.sections:
         section.left_margin = section.right_margin = Cm(2)

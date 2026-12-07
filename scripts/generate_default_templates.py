@@ -42,7 +42,7 @@ def _add_header_block(doc: Document, title: str) -> None:
         row = facts.add_row()
         _set_cell(row.cells[0], label, bold=True)
         _set_cell(row.cells[1], value)
-    _set_widths(facts, [Cm(4), Cm(13)])
+    _set_widths(facts, [Cm(4.5), Cm(12.5)])
     doc.add_paragraph()
 
 
