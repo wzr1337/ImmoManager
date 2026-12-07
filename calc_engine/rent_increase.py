@@ -93,3 +93,43 @@ def check_rent_increase(
         zustimmungsfrist_end=zustimmungsfrist_end(zugang),
         violations=tuple(violations),
     )
+
+
+@dataclass(frozen=True)
+class AgreedAdjustment:
+    """Rent and Betriebskosten-Vorauszahlung changed by mutual agreement (§ 557 Abs. 1
+    BGB) -- no Begründung, Kappungsgrenze or Vergleichsmiete check applies, but the
+    tenant is free to refuse."""
+
+    current_rent: Decimal
+    new_rent: Decimal
+    percent: Decimal
+    current_vorauszahlung: Decimal
+    new_vorauszahlung: Decimal
+    effective_date: date
+
+    @property
+    def current_total(self) -> Decimal:
+        return self.current_rent + self.current_vorauszahlung
+
+    @property
+    def new_total(self) -> Decimal:
+        return self.new_rent + self.new_vorauszahlung
+
+
+def agreed_adjustment(
+    *,
+    current_rent: Decimal,
+    percent: Decimal,
+    current_vorauszahlung: Decimal,
+    new_vorauszahlung: Decimal,
+    effective_date: date,
+) -> AgreedAdjustment:
+    return AgreedAdjustment(
+        current_rent=current_rent,
+        new_rent=increase_by_percent(current_rent, percent),
+        percent=percent,
+        current_vorauszahlung=current_vorauszahlung,
+        new_vorauszahlung=new_vorauszahlung,
+        effective_date=effective_date,
+    )

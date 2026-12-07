@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from calc_engine.rent_increase import RentIncreaseCheck
+from calc_engine.rent_increase import AgreedAdjustment, RentIncreaseCheck
 from calc_engine.statement import BetriebskostenStatement
 from docgen.din5008.build_brief import build
 from docgen.format import fmt_date, fmt_money
@@ -105,6 +105,46 @@ def mieterhoehung_schreiben(
                 f"Bitte stimmen Sie der Erhöhung bis zum {fmt_date(check.zustimmungsfrist_end)} "
                 "schriftlich oder in Textform zu. Bei Zustimmung schulden Sie die erhöhte Miete "
                 f"gemäß § 558b BGB ab {fmt_date(check.effective_date)}."
+            ),
+            f"{_GREETING_CLOSING}\n{landlord.name}",
+        ],
+    }
+
+
+def nachtrag_anschreiben(
+    *,
+    landlord: LandlordProfile,
+    tenant: Tenant,
+    unit_label: str,
+    terms: AgreedAdjustment,
+    reply_by: date,
+    today: date,
+) -> dict:
+    effective = fmt_date(terms.effective_date)
+    return {
+        **_sender_fields(landlord, today),
+        "empfaenger": [tenant.full_name, tenant.street, f"{tenant.postal_code} {tenant.city}"],
+        "betreff": "Nachtrag zum Mietvertrag",
+        "body": [
+            f"Guten Tag {tenant.full_name},",
+            (
+                f"für Ihre Wohnung {unit_label} schlagen wir Ihnen ab {effective} eine "
+                "einvernehmliche Anpassung des Mietvertrags vor. Die Einzelheiten finden Sie im "
+                "beiliegenden Nachtrag:"
+            ),
+            (
+                f"- Nettokaltmiete: {fmt_money(terms.new_rent)} statt "
+                f"{fmt_money(terms.current_rent)} (+{terms.percent} %)\n"
+                "- Betriebskosten: Umlage aller anfallenden Betriebskosten nach der "
+                "Betriebskostenverordnung, auch Wasser und Abwasser\n"
+                f"- Vorauszahlung: {fmt_money(terms.new_vorauszahlung)} statt "
+                f"{fmt_money(terms.current_vorauszahlung)}\n"
+                f"- Monatlich insgesamt: {fmt_money(terms.new_total)} statt "
+                f"{fmt_money(terms.current_total)}"
+            ),
+            (
+                "Wenn Sie einverstanden sind, senden Sie uns bitte ein unterschriebenes Exemplar "
+                f"bis zum {fmt_date(reply_by)} zurück. Für Fragen stehen wir gern zur Verfügung."
             ),
             f"{_GREETING_CLOSING}\n{landlord.name}",
         ],
