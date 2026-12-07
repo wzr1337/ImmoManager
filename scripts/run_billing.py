@@ -201,6 +201,7 @@ def run(
             cost_type_names=contract_repo.get_cost_type_labels(conn, contract.id),
             cost_items_by_type={code: tuple(items) for code, items in cost_items.items()},
             weg_shares_by_type=weg_shares,
+            key_explanations=property_repo.get_key_explanations(conn, property_id),
         )
 
         context = context_builder.betriebskosten_context(statement, landlord)

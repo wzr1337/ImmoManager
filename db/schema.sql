@@ -353,3 +353,10 @@ CREATE TABLE IF NOT EXISTS property_documents (
 
 CREATE INDEX IF NOT EXISTS idx_property_documents_property
     ON property_documents (property_id, category);
+
+CREATE TABLE IF NOT EXISTS weg_key_explanations (
+    property_id INTEGER NOT NULL REFERENCES properties (id) ON DELETE CASCADE,
+    key_label TEXT NOT NULL,
+    explanation TEXT NOT NULL,
+    PRIMARY KEY (property_id, key_label)
+);

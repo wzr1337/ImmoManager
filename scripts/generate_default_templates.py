@@ -183,10 +183,25 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
     note.add_run(
         "Kosten Wohnung = Kosten Haus : gesamt x Anteil. "
         "Ihr Anteil = Kosten Wohnung : Tage des Jahres x Tage Ihrer Mietzeit."
-        "{% if has_weg_keys %} Für die Eigentumswohnung gilt der Verteilerschlüssel der "
-        "Wohnungseigentümergemeinschaft (§ 556a Abs. 3 BGB); MEA = Miteigentumsanteile."
+        "{% if has_weg_keys %} Für die vermietete Eigentumswohnung gelten die "
+        "Verteilerschlüssel der Wohnungseigentümergemeinschaft (§ 556a Abs. 3 BGB)."
         "{% endif %}"
     ).font.size = Pt(8)
+
+    heading = doc.add_paragraph()
+    heading.paragraph_format.space_before = Pt(6)
+    heading.paragraph_format.space_after = Pt(0)
+    run = heading.add_run("Erläuterung der Verteilerschlüssel")
+    run.bold = True
+    run.font.size = Pt(8)
+    doc.add_paragraph("{%p for key in key_explanations %}")
+    explanation = doc.add_paragraph()
+    explanation.paragraph_format.space_after = Pt(0)
+    label = explanation.add_run("{{ key.label }}: ")
+    label.bold = True
+    label.font.size = Pt(8)
+    explanation.add_run("{{ key.text }}").font.size = Pt(8)
+    doc.add_paragraph("{%p endfor %}")
 
     doc.add_paragraph()
     _add_summary(

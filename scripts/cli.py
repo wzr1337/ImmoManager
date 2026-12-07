@@ -228,6 +228,11 @@ def cmd_set_invoice_cost_type(conn, args: argparse.Namespace) -> None:
     print(f"Invoice {args.invoice_id} now cost type {args.cost_type} ({kind}).")
 
 
+def cmd_set_key_explanation(conn, args: argparse.Namespace) -> None:
+    property_repo.set_key_explanation(conn, args.property_id, args.key, args.text)
+    print(f"Property {args.property_id}: explanation for {args.key!r} saved.")
+
+
 def cmd_set_invoice_text(conn, args: argparse.Namespace) -> None:
     if args.vendor is None and args.description is None:
         raise SystemExit("give --vendor and/or --description")
@@ -682,6 +687,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--invoice-id", type=int, required=True)
     p.add_argument("--cost-type", type=int, required=True)
     p.set_defaults(func=cmd_set_invoice_cost_type)
+
+    p = sub.add_parser(
+        "set-key-explanation",
+        help="plain-language meaning of a WEG key, printed under the statement table",
+    )
+    p.add_argument("--property-id", type=int, required=True)
+    p.add_argument("--key", required=True, help='as in set-invoice-weg-key, e.g. "MEA Whg."')
+    p.add_argument("--text", required=True)
+    p.set_defaults(func=cmd_set_key_explanation)
 
     p = sub.add_parser(
         "set-invoice-text", help="correct vendor or description, as shown in the annex"

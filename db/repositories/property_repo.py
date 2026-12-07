@@ -231,3 +231,22 @@ def list_sonstige_items(conn: sqlite3.Connection, property_id: int) -> list[str]
         "SELECT description FROM property_sonstige_items WHERE property_id = ?", (property_id,)
     ).fetchall()
     return [r["description"] for r in rows]
+
+
+def set_key_explanation(
+    conn: sqlite3.Connection, property_id: int, key_label: str, explanation: str
+) -> None:
+    conn.execute(
+        "INSERT INTO weg_key_explanations (property_id, key_label, explanation) VALUES (?, ?, ?) "
+        "ON CONFLICT (property_id, key_label) DO UPDATE SET explanation = excluded.explanation",
+        (property_id, key_label, explanation),
+    )
+    conn.commit()
+
+
+def get_key_explanations(conn: sqlite3.Connection, property_id: int) -> dict[str, str]:
+    rows = conn.execute(
+        "SELECT key_label, explanation FROM weg_key_explanations WHERE property_id = ?",
+        (property_id,),
+    ).fetchall()
+    return {r["key_label"]: r["explanation"] for r in rows}

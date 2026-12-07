@@ -63,6 +63,13 @@ class WegShare:
         )
 
 
+# § 556a Abs. 1 BGB default key; its meaning does not depend on the property.
+_BUILT_IN_KEY_EXPLANATIONS = {
+    "Wohnfläche": "Fläche Ihrer Wohnung im Verhältnis zur Wohnfläche aller Wohnungen des "
+    "Mietobjekts (§ 556a Abs. 1 BGB).",
+}
+
+
 @dataclass(frozen=True)
 class WeightMap:
     """A distribution key's per-unit weights for one property, covering EVERY unit
@@ -111,6 +118,8 @@ class BetriebskostenStatement:
     total_tenant_cost: Decimal
     advance_payments_total: Decimal
     balance: Decimal  # positive = Nachzahlung, negative = Guthaben
+    # BGH: the tenant must be able to understand each key; (label, text) per key used.
+    key_explanations: tuple[tuple[str, str], ...] = ()
 
 
 def build_betriebskosten_statement(
@@ -137,12 +146,14 @@ def build_betriebskosten_statement(
     # § 556a Abs. 3 BGB: for a rented Eigentumswohnung the WEG key applies, so the
     # booked amount is already the unit's cost and only the rental days split it.
     weg_shares_by_type: dict[int, WegShare] | None = None,
+    key_explanations: dict[str, str] | None = None,  # key label -> plain-language meaning
 ) -> BetriebskostenStatement:
     occupied, total_period_days = proration.occupied_days(
         billing_period_start, billing_period_end, contract_start, contract_end
     )
 
     lines: list[CostTypeLine] = []
+    used_keys: list[str] = []
     for cost_type_code, total_cost in cost_totals_by_type.items():
         items = tuple((cost_items_by_type or {}).get(cost_type_code, ()))
         # The annex lets the tenant re-add the invoices; a mismatch would make the
@@ -158,6 +169,7 @@ def build_betriebskosten_statement(
                 )
             building_total = weg_share.building_total
             unit_cost = total_cost
+            key_label = weg_share.key_label
             key_description = (
                 f"{weg_share.key_label} {_de_grouped(weg_share.unit_share)} / "
                 f"{_de_grouped(weg_share.key_total)}"
@@ -170,6 +182,7 @@ def build_betriebskosten_statement(
         else:
             weight_map = weight_maps[distribution_key_by_type[cost_type_code]]
             building_total = total_cost
+            key_label = DISTRIBUTION_KEY_LABELS[weight_map.key]
             unit_cost = apportion_by_weights(total_cost, weight_map.weights)[tenant_unit_id]
             total_weight = sum(weight_map.weights.values())
             tenant_weight = weight_map.weights[tenant_unit_id]
@@ -183,6 +196,8 @@ def build_betriebskosten_statement(
                 f"x {occupied} Tage"
             )
         tenant_share = proration.prorate_flat(unit_cost, occupied, total_period_days)
+        if key_label not in used_keys:
+            used_keys.append(key_label)
 
         lines.append(
             CostTypeLine(
@@ -203,6 +218,11 @@ def build_betriebskosten_statement(
     total_tenant_cost = sum((line.tenant_share_amount for line in lines), Decimal(0))
     balance = total_tenant_cost - advance_payments_total
 
+    texts = _BUILT_IN_KEY_EXPLANATIONS | (key_explanations or {})
+    missing = [label for label in used_keys if label not in texts]
+    if missing:
+        raise ValueError(f"no explanation for distribution key(s): {', '.join(missing)}")
+
     return BetriebskostenStatement(
         tenant_name=tenant_name,
         tenant_address=tenant_address,
@@ -216,6 +236,7 @@ def build_betriebskosten_statement(
         total_tenant_cost=total_tenant_cost,
         advance_payments_total=advance_payments_total,
         balance=balance,
+        key_explanations=tuple((label, texts[label]) for label in used_keys),
     )
 
 

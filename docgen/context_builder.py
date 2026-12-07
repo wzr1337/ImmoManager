@@ -55,6 +55,9 @@ def betriebskosten_context(statement: BetriebskostenStatement, landlord: Landlor
             for line in statement.cost_lines
         ],
         "has_items": any(line.items for line in statement.cost_lines),
+        "key_explanations": [
+            {"label": label, "text": text} for label, text in statement.key_explanations
+        ],
         "has_weg_keys": any(
             line.unit_cost != line.total_building_cost for line in statement.cost_lines
         ),

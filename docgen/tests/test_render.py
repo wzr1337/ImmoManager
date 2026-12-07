@@ -363,6 +363,7 @@ class TestWegKeyColumns:
             weg_shares_by_type={
                 8: st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("9360"), Decimal("138"))
             },
+            key_explanations={"MEA Whg.": "Anteile nur der Wohnungen, ohne Garagen."},
         )
         output = render.render_statement(
             template_path=TEMPLATES_DIR / "betriebskostenabrechnung.docx",
@@ -381,3 +382,4 @@ class TestWegKeyColumns:
         for expected in ("9.239,61 €", "MEA Whg. 138 / 9.360", "136,23 €", "292 / 365 Tage"):
             assert expected in cells
         assert "556a Abs. 3 BGB" in text
+        assert "MEA Whg.: Anteile nur der Wohnungen, ohne Garagen." in text

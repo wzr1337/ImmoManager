@@ -332,6 +332,9 @@ class TestCostItems:
         assert _single_unit_statement().cost_lines[0].items == ()
 
 
+KEY_TEXTS = {"MEA Whg.": "Anteile nur der Wohnungen.", "MEA": "Anteile am ganzen Haus."}
+
+
 class TestWegKey:
     # Worked values from the WEG-Einzelabrechnung 2025 Hansaplatz 22 (Harte, 20.10.2026):
     # Müllabfuhr 9.239,61 € x 138 / 9.360 MEA Whg. = 136,23 €;
@@ -339,7 +342,9 @@ class TestWegKey:
     MUELL = st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("9360"), Decimal("138"))
 
     def test_line_shows_building_total_key_and_unit_cost(self):
-        line = _single_unit_statement(weg_shares_by_type={8: self.MUELL}).cost_lines[0]
+        line = _single_unit_statement(
+            weg_shares_by_type={8: self.MUELL}, key_explanations=KEY_TEXTS
+        ).cost_lines[0]
 
         assert line.total_building_cost == Decimal("9239.61")
         assert line.distribution_key_description == "MEA Whg. 138 / 9.360"
@@ -354,6 +359,7 @@ class TestWegKey:
             cost_totals_by_type={13: Decimal("218.51")},
             distribution_key_by_type={13: "wohnflaeche"},
             weg_shares_by_type={13: share},
+            key_explanations=KEY_TEXTS,
             contract_start=date(2025, 1, 1),
         ).cost_lines[0]
 
@@ -375,3 +381,28 @@ class TestWegKey:
 
         assert line.distribution_key_description == "Wohnfläche 25 / 25 m²"
         assert line.unit_cost == Decimal("136.23")
+
+
+class TestKeyExplanations:
+    MUELL = st.WegShare("MEA Whg.", Decimal("9239.61"), Decimal("9360"), Decimal("138"))
+
+    def test_only_keys_in_use_are_explained(self):
+        statement = _single_unit_statement(
+            weg_shares_by_type={8: self.MUELL}, key_explanations=KEY_TEXTS
+        )
+
+        assert statement.key_explanations == (("MEA Whg.", "Anteile nur der Wohnungen."),)
+
+    def test_weg_key_without_explanation_is_rejected(self):
+        try:
+            _single_unit_statement(weg_shares_by_type={8: self.MUELL})
+        except ValueError as error:
+            assert "MEA Whg." in str(error)
+        else:
+            raise AssertionError("expected ValueError")
+
+    def test_area_key_explains_itself(self):
+        label, text = _single_unit_statement().key_explanations[0]
+
+        assert label == "Wohnfläche"
+        assert "Wohnfläche aller Wohnungen" in text

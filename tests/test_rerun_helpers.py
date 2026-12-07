@@ -134,3 +134,13 @@ class TestSetText:
         invoice_repo.set_text(conn, 38, vendor="Hausverwaltung Harte GmbH & Co. KG")
 
         assert invoice_repo.list_for_property_year(conn, 1, 2025)[0].description == "Hausreinigung"
+
+
+class TestKeyExplanationRepo:
+    def test_explanation_round_trips_and_overwrites(self, conn):
+        from db.repositories import property_repo
+
+        property_repo.set_key_explanation(conn, 1, "MEA Whg.", "alt")
+        property_repo.set_key_explanation(conn, 1, "MEA Whg.", "Anteile der Wohnungen.")
+
+        assert property_repo.get_key_explanations(conn, 1) == {"MEA Whg.": "Anteile der Wohnungen."}
