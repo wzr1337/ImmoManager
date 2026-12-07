@@ -75,10 +75,10 @@ def generate_betriebskostenabrechnung(garage: bool = False) -> None:
 
     # 8 pt and a wide calculation column keep the formula on one line per cost type.
     columns = [
-        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.4)),
-        ("Gesamtkosten", "{{ line.total_building_cost }}", Cm(1.9)),
-        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.3)),
-        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(7.6)),
+        ("Kostenart", "{{ line.cost_type_name }}", Cm(3.7)),
+        ("Kosten gesamt", "{{ line.total_building_cost }}", Cm(1.9)),
+        ("Schlüssel", "{{ line.distribution_key_description }}", Cm(2.7)),
+        ("Berechnung Ihres Anteils", "{{ line.tenant_share_calculation }}", Cm(6.9)),
         ("Ihr Anteil", "{{ line.tenant_share_amount }}", Cm(1.8)),
     ]
     font_size = Pt(8)
