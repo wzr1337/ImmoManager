@@ -22,6 +22,23 @@ from calc_engine import co2kostaufg, heizkostenv, proration
 from calc_engine.apportionment import apportion_by_weights
 from config.cost_types import label_for
 
+DISTRIBUTION_KEY_LABELS = {
+    "wohnflaeche": "Wohnfläche",
+    "personenzahl": "Personenzahl",
+    "stueck": "Stück",
+    "verbrauch": "Verbrauch",
+    "mea": "Miteigentumsanteil",
+    "custom": "Individueller Schlüssel",
+}
+
+
+def _de(value: Decimal) -> str:
+    return str(value).replace(".", ",")
+
+
+def _de_money(value: Decimal) -> str:
+    return f"{value:.2f}".replace(".", ",")
+
 
 @dataclass(frozen=True)
 class WeightMap:
@@ -81,6 +98,7 @@ def build_betriebskosten_statement(
     ],  # cost_type_code -> resolved key (contract override or property default)
     weight_maps: dict[str, WeightMap],  # distribution key -> WeightMap
     advance_payments_total: Decimal,
+    cost_type_names: dict[int, str] | None = None,  # contract wording; BetrKV label otherwise
 ) -> BetriebskostenStatement:
     occupied, total_period_days = proration.occupied_days(
         billing_period_start, billing_period_end, contract_start, contract_end
@@ -97,17 +115,21 @@ def build_betriebskosten_statement(
         total_weight = sum(weight_map.weights.values())
         tenant_weight = weight_map.weights[tenant_unit_id]
         calculation = (
-            f"{total_cost:.2f} € : {total_weight} {weight_map.unit_label} "
-            f"x {tenant_weight} {weight_map.unit_label} : {total_period_days} Tage "
-            f"x {occupied} Tage = {tenant_share:.2f} €"
+            f"{_de_money(total_cost)} € : {_de(total_weight)} {weight_map.unit_label} "
+            f"x {_de(tenant_weight)} {weight_map.unit_label} : {total_period_days} Tage "
+            f"x {occupied} Tage = {_de_money(tenant_share)} €"
         )
 
         lines.append(
             CostTypeLine(
                 cost_type_code=cost_type_code,
-                cost_type_name=label_for(cost_type_code),
+                cost_type_name=(cost_type_names or {}).get(
+                    cost_type_code, label_for(cost_type_code)
+                ),
                 total_building_cost=total_cost,
-                distribution_key_description=f"{weight_map.key} ({weight_map.unit_label})",
+                distribution_key_description=(
+                    f"{DISTRIBUTION_KEY_LABELS[weight_map.key]} ({weight_map.unit_label})"
+                ),
                 tenant_share_calculation=calculation,
                 tenant_share_amount=tenant_share,
             )

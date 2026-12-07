@@ -158,14 +158,15 @@ def get_cost_type_keys(conn: sqlite3.Connection, contract_id: int) -> list[Contr
 
 
 def set_cost_type_allowlist(
-    conn: sqlite3.Connection, contract_id: int, cost_type_codes: list[int]
+    conn: sqlite3.Connection, contract_id: int, cost_types: dict[int, str | None]
 ) -> None:
     """Replace-all: the Mietvertrag's full named list is entered each time, not
     added to incrementally -- avoids stale codes lingering after a lease amendment."""
     conn.execute("DELETE FROM contract_cost_type_allowlist WHERE contract_id = ?", (contract_id,))
     conn.executemany(
-        "INSERT INTO contract_cost_type_allowlist (contract_id, cost_type_code) VALUES (?, ?)",
-        [(contract_id, code) for code in cost_type_codes],
+        "INSERT INTO contract_cost_type_allowlist (contract_id, cost_type_code, label) "
+        "VALUES (?, ?, ?)",
+        [(contract_id, code, label) for code, label in cost_types.items()],
     )
     conn.commit()
 
@@ -177,3 +178,12 @@ def get_cost_type_allowlist(conn: sqlite3.Connection, contract_id: int) -> list[
         (contract_id,),
     ).fetchall()
     return [r["cost_type_code"] for r in rows]
+
+
+def get_cost_type_labels(conn: sqlite3.Connection, contract_id: int) -> dict[int, str]:
+    rows = conn.execute(
+        "SELECT cost_type_code, label FROM contract_cost_type_allowlist "
+        "WHERE contract_id = ? AND label IS NOT NULL",
+        (contract_id,),
+    ).fetchall()
+    return {r["cost_type_code"]: r["label"] for r in rows}

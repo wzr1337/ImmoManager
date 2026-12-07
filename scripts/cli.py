@@ -246,19 +246,30 @@ def cmd_set_property_meta(conn, args: argparse.Namespace) -> None:
     print(f"Property {args.property_id} meta updated.")
 
 
+def parse_cost_type_list(raw: str) -> dict[int, str | None]:
+    entries: dict[int, str | None] = {}
+    for item in (part.strip() for part in raw.split(",")):
+        if not item:
+            continue
+        code, _, label = item.partition("=")
+        try:
+            entries[int(code.strip())] = label.strip() or None
+        except ValueError:
+            raise SystemExit(f"invalid --cost-types entry: {item!r}")
+    return entries
+
+
 def cmd_set_contract_cost_types(conn, args: argparse.Namespace) -> None:
     known_codes = {code for code, _label, apportionable in all_cost_type_choices() if apportionable}
-    try:
-        codes = [int(c.strip()) for c in args.cost_types.split(",") if c.strip()]
-    except ValueError:
-        raise SystemExit(f"invalid --cost-types list: {args.cost_types}")
+    cost_types = parse_cost_type_list(args.cost_types)
+    codes = list(cost_types)
     unknown = [c for c in codes if c not in known_codes]
     if unknown:
         raise SystemExit(
             f"unknown/non-apportionable cost type code(s): {unknown} — "
             "run `list-cost-types` for valid apportionable codes (1-17)"
         )
-    contract_repo.set_cost_type_allowlist(conn, args.contract_id, codes)
+    contract_repo.set_cost_type_allowlist(conn, args.contract_id, cost_types)
     print(f"Contract {args.contract_id} cost-type allow-list set to: {codes}")
 
 
@@ -270,9 +281,11 @@ def cmd_list_contract_cost_types(conn, args: argparse.Namespace) -> None:
             "cost type for this contract's property."
         )
         return
+    contract_labels = contract_repo.get_cost_type_labels(conn, args.contract_id)
     for code, label, _apportionable in all_cost_type_choices():
         if code in codes:
-            print(f"  {code:>3}  {label}")
+            wording = f"  (Vertrag: {contract_labels[code]})" if code in contract_labels else ""
+            print(f"  {code:>3}  {label}{wording}")
 
 
 def cmd_list_cost_types(conn, args: argparse.Namespace) -> None:
@@ -700,7 +713,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--cost-types",
         required=True,
-        help="comma-separated BetrKV codes actually named in the Mietvertrag, e.g. '8,9,11,13'",
+        help=(
+            "comma-separated BetrKV codes actually named in the Mietvertrag, optionally "
+            "with the contract's wording, e.g. '1,8=Abfallgebühren,9=Hausflurreinigung'"
+        ),
     )
     p.set_defaults(func=cmd_set_contract_cost_types)
 

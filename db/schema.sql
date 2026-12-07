@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS contract_cost_type_allowlist (
     contract_id INTEGER NOT NULL REFERENCES contracts (id) ON DELETE RESTRICT,
     cost_type_code INTEGER NOT NULL CHECK (cost_type_code BETWEEN 1 AND 17),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    label TEXT,
     UNIQUE (contract_id, cost_type_code)
 );
 

@@ -156,6 +156,7 @@ def run(
             distribution_key_by_type=contract_distribution_keys,
             weight_maps=weight_maps,
             advance_payments_total=advance_payments_total,
+            cost_type_names=contract_repo.get_cost_type_labels(conn, contract.id),
         )
 
         context = context_builder.betriebskosten_context(statement, landlord)

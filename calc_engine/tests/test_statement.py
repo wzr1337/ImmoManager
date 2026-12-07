@@ -48,7 +48,8 @@ class TestBuildBetriebskostenStatement:
             assert line.total_building_cost > 0
             assert line.distribution_key_description
             assert line.tenant_share_calculation
-            assert str(line.tenant_share_amount) in line.tenant_share_calculation
+            amount_de = f"{line.tenant_share_amount:.2f}".replace(".", ",")
+            assert line.tenant_share_calculation.endswith(f"= {amount_de} €")
 
     def test_advance_payments_deducted_into_balance(self):
         weight_maps = {"wohnflaeche": st.WeightMap("wohnflaeche", "m²", fx.WOHNFLAECHE_WEIGHTS)}
@@ -70,6 +71,52 @@ class TestBuildBetriebskostenStatement:
             advance_payments_total=Decimal("100.00"),
         )
         assert result.balance == result.total_tenant_cost - Decimal("100.00")
+
+
+def _single_unit_statement(**overrides) -> st.BetriebskostenStatement:
+    args = {
+        "tenant_name": "T",
+        "tenant_address": "A",
+        "unit_label": "U",
+        "property_label": "P",
+        "property_address": "PA",
+        "billing_period_start": PERIOD_START,
+        "billing_period_end": PERIOD_END,
+        "deadline_date": DEADLINE,
+        "contract_start": date(2025, 3, 15),
+        "contract_end": None,
+        "tenant_unit_id": 1,
+        "cost_totals_by_type": {8: Decimal("136.23")},
+        "distribution_key_by_type": {8: "wohnflaeche"},
+        "weight_maps": {"wohnflaeche": st.WeightMap("wohnflaeche", "m²", {1: Decimal("25")})},
+        "advance_payments_total": Decimal("0"),
+    }
+    return st.build_betriebskosten_statement(**(args | overrides))
+
+
+class TestBetriebskostenPresentation:
+    def test_calculation_uses_german_decimal_comma(self):
+        # 136.23 * 292/365 = 108.984 -> 108.98 (worked by hand, 15.03.-31.12.2025 = 292 days)
+        line = _single_unit_statement().cost_lines[0]
+
+        assert line.tenant_share_calculation == (
+            "136,23 € : 25 m² x 25 m² : 365 Tage x 292 Tage = 108,98 €"
+        )
+
+    def test_distribution_key_is_human_readable(self):
+        line = _single_unit_statement().cost_lines[0]
+
+        assert line.distribution_key_description == "Wohnfläche (m²)"
+
+    def test_contract_wording_overrides_betrkv_label(self):
+        line = _single_unit_statement(cost_type_names={8: "Abfallgebühren"}).cost_lines[0]
+
+        assert line.cost_type_name == "Abfallgebühren"
+
+    def test_betrkv_label_is_default(self):
+        line = _single_unit_statement().cost_lines[0]
+
+        assert line.cost_type_name == "Straßenreinigung / Müllabfuhr"
 
 
 class TestBuildBetriebskostenStatementVacancy:
