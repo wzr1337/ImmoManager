@@ -27,14 +27,20 @@ On the Pi: `.venv/bin/python -m scripts.<name>`. Before writing anything: `cp da
    - Grundsteuer comes from the city's Grundbesitzabgabenbescheid. For an Eigentumswohnung it is assessed for the flat alone: `cli set-invoice-direct --invoice-id N --label Einzelbescheid` (plus a `set-key-explanation` for that label), never a pseudo key like Wohnfläche 25 / 25 m².
 4. **Addresses**: a former tenant without a known new address: `cli set-tenant-address --tenant-id T --street "ehemals <Straße Nr>" ...`, and ask the user for the real one.
 5. **Generate**: re-run? First `cli delete-billing-run --property-id P --billing-year Y` (refuses sent runs). Then `run_billing --property-id P --billing-year Y --din-letter`. Heiz- and Wasserkostenabrechnungen are not produced by it.
-6. **Verify**: recompute one balance independently (share x days/365 per line, minus Vorauszahlung x days/365). `send_to_telegram <docx...> --no-send`, copy the PDFs to the Mac and read them: one line per table row, nothing clipped in date, Betreff or return-address line, names and addresses complete.
+6. **Verify**: recompute one balance independently (share x days/365 per line, minus Vorauszahlung x days/365). `send_to_telegram <docx...> --no-send`, copy the PDFs to the Mac and read them: one line per table row (main table and annex; shorten long descriptions with `cli set-invoice-text`), nothing clipped in date, Betreff or return-address line, names and addresses complete, every key in the table explained below it, no ae/oe/ue in any text. Letters read like a private landlord wrote them: short, no bullet lists, no boilerplate such as "Für Fragen stehen wir gern zur Verfügung".
 7. **Send**: confirm `TELEGRAM_ALLOWED_CHAT_IDS` is only the landlord (tenant data). `send_to_telegram <only this unit's PDFs> --caption "Review: ..."`.
 
 Code changes: commit and push locally, then `git pull` on the Pi; never edit files on the Pi.
 
 ## Rent increase
 
-§ 558 BGB needs a concrete Begründung (Mietspiegel field, 3 Vergleichswohnungen, Gutachten) and takes effect at the start of the 3rd month after Zugang: check a requested date against today. Without a Begründung use `scripts.nachtrag` (§ 557 agreement; also extends the cost types and sets the Vorauszahlung). The landlord does not want the Vorauszahlung lowered.
+§ 558 BGB needs a concrete Begründung (Mietspiegel field, 3 Vergleichswohnungen, Gutachten) and takes effect at the start of the 3rd month after Zugang: check a requested date against today. Without a Begründung use `scripts.nachtrag` (§ 557 agreement; also extends the cost types and sets the Vorauszahlung):
+`scripts.nachtrag --contract-id C --current-rent 420 --percent 3 --vorauszahlung 87 --effective 2027-03-01 --reply-by 2027-01-31`
+The current Nettokaltmiete is not in the DB; ask for it. The landlord does not want the Vorauszahlung lowered; propose a cost-covering figure (WEG-Wirtschaftsplan, umlagefähige Summe : 12) but the landlord decides.
+
+## Invoices via the Telegram bot
+
+Send scans as a photo or PDF; image files (JPG, PNG, WebP) work too, HEIC does not. Nothing saved in `data/invoices/incoming/` and no "invoice upload received" line in `journalctl -u immomanager-bot` means the bot never got the file.
 
 ## Common Mistakes
 
